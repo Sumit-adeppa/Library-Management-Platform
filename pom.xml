@@ -23,7 +23,7 @@
         <maven.compiler.release>{java.version}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <spring-cloud.version>2025.1.5</spring-cloud.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
         <lombok.version>1.18.46</lombok.version>
         <dotenv.version>5.1.0</dotenv.version>
     </properties>
