@@ -31,7 +31,10 @@ jobs:
       - name: Install Semgrep
         run: python -m pip install --disable-pip-version-check semgrep
       - name: Scan Java and OWASP rules
-        run: semgrep scan --config p/java --config p/owasp-top-ten --sarif --output semgrep.sarif --error .
+        run: semgrep scan --config p/java --config p/owasp-top-ten --error .
+      - name: Generate Semgrep SARIF
+        if: always()
+        run: semgrep scan --config p/java --config p/owasp-top-ten --sarif --output semgrep.sarif .
       - name: Upload Semgrep results
         if: always()
         uses: actions/upload-artifact@v4
