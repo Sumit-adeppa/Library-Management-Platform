@@ -21,7 +21,7 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    locations: classpath:db/migration
+    locations: classpath:migration
 
 server:
   port: ${IDENTITY_SERVICE_PORT}
