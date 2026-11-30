@@ -9,6 +9,8 @@ updates:
     directory: "/" # Location of package manifests
     target-branch: "development"
     schedule:
+    cooldown:
+      default-days: 7
       interval: "weekly"
       day: "monday"
       time: "09:00"
@@ -22,6 +24,8 @@ updates:
     directory: "/service-discovery"
     target-branch: "development"
     schedule:
+    cooldown:
+      default-days: 7
       interval: "weekly"
       day: "monday"
       time: "09:00"
@@ -35,6 +39,8 @@ updates:
     directory: "/api-gateway"
     target-branch: "development"
     schedule:
+    cooldown:
+      default-days: 7
       interval: "weekly"
       day: "monday"
       time: "09:00"
@@ -48,6 +54,8 @@ updates:
     directory: "/user-service"
     target-branch: "development"
     schedule:
+    cooldown:
+      default-days: 7
       interval: "weekly"
       day: "monday"
       time: "09:00"
@@ -61,6 +69,8 @@ updates:
     directory: "/identity-service"
     target-branch: "development"
     schedule:
+    cooldown:
+      default-days: 7
       interval: "weekly"
       day: "monday"
       time: "09:00"
