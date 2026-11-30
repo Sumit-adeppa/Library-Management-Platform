@@ -1,0 +1,83 @@
+spring:
+  config:
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:../.env[.properties]"
+  application:
+    name: user-service
+  datasource:
+    url: ${USER_DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+  jpa:
+    open-in-view: false
+    show-sql: false
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_APP_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS}
+
+server:
+  port: ${USER_SERVICE_PORT}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+
+app:
+  cors:
+    allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
+  internal-auth:
+    api-key: ${INTERNAL_SERVICE_API_KEY}
+  mail:
+    from: ${MAIL_FROM}
+  otp:
+    expiry-minutes: ${OTP_EXPIRY_MINUTES}
+    max-failed-attempts: ${OTP_MAX_FAILED_ATTEMPTS}
+    resend-cooldown-seconds: ${OTP_RESEND_COOLDOWN_SECONDS}
+    cleanup-interval-ms: ${OTP_CLEANUP_INTERVAL_MS}
+  jwt:
+    issuer: ${JWT_ISSUER}
+    audience: ${JWT_AUDIENCE}
+    key-id: ${JWT_KEY_ID}
+    public-key-path: ${JWT_PUBLIC_KEY_PATH}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

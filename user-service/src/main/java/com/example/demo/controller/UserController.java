@@ -1,0 +1,66 @@
+package com.example.demo.controller;
+
+import com.example.demo.dto.ApiResponse;
+import com.example.demo.dto.RegisterRequest;
+import com.example.demo.dto.ResendVerificationRequest;
+import com.example.demo.dto.UserProfileResponse;
+import com.example.demo.dto.VerifyEmailRequest;
+import com.example.demo.entity.User;
+import com.example.demo.service.UserService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+    private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse> register(@Valid @RequestBody RegisterRequest request) {
+        User user = new User();
+        user.setUsername(request.username());
+        user.setEmail(request.email());
+        user.setPassword(request.password());
+        userService.register(user);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new ApiResponse("Account created. Check your email for the verification code."));
+    }
+
+    @PostMapping("/verify")
+    public ResponseEntity<ApiResponse> verify(@Valid @RequestBody VerifyEmailRequest request) {
+        userService.verifyEmail(request.email(), request.code());
+        return ResponseEntity.ok(new ApiResponse("Email verified successfully."));
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+        userService.resendVerification(request.email());
+        return ResponseEntity.accepted()
+                .body(new ApiResponse("A new verification code has been sent when the account is eligible."));
+    }
+
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN', 'MEMBER')")
+    public ResponseEntity<UserProfileResponse> currentUser(@AuthenticationPrincipal Jwt jwt) {
+        UUID userId;
+        try {
+            userId = UUID.fromString(jwt.getSubject());
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        return userService.getProfile(userId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+}

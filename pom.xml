@@ -18,6 +18,13 @@
 
     <name>Library-Management-Platform</name>
 
+    <modules>
+        <module>service-discovery</module>
+        <module>api-gateway</module>
+        <module>user-service</module>
+        <module>identity-service</module>
+    </modules>
+
     <properties>
         <java.version>17</java.version>
         <maven.compiler.release>{java.version}</maven.compiler.release>

@@ -1,0 +1,71 @@
+spring:
+  config:
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:../.env[.properties]"
+  application:
+    name: identity-service
+  datasource:
+    url: ${IDENTITY_DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${IDENTITY_SERVICE_PORT}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+
+app:
+  jwt:
+    issuer: ${JWT_ISSUER}
+    audience: ${JWT_AUDIENCE}
+    key-id: ${JWT_KEY_ID}
+    access-token-ttl-seconds: ${JWT_ACCESS_TOKEN_TTL_SECONDS}
+    refresh-token-ttl-seconds: ${JWT_REFRESH_TOKEN_TTL_SECONDS}
+    private-key-path: ${JWT_PRIVATE_KEY_PATH}
+    public-key-path: ${JWT_PUBLIC_KEY_PATH}
+    revocation-cleanup-delay-ms: ${JWT_REVOCATION_CLEANUP_DELAY_MS}
+    refresh-cookie-name: ${JWT_REFRESH_COOKIE_NAME}
+    refresh-cookie-path: ${JWT_REFRESH_COOKIE_PATH}
+    refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE}
+    refresh-cookie-same-site: ${JWT_REFRESH_COOKIE_SAME_SITE}
+  security:
+    internal-api-key: ${INTERNAL_SERVICE_API_KEY}
+    allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
+  login-rate-limit:
+    max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES}
+    window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS}
+    max-tracked-keys: ${LOGIN_RATE_LIMIT_MAX_TRACKED_KEYS}
+    cleanup-delay-ms: ${LOGIN_RATE_LIMIT_CLEANUP_DELAY_MS}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
