@@ -30,9 +30,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
-        return ResponseEntity.accepted()
-                .body(new ApiError(HttpStatus.ACCEPTED.value(),
-                        "If the registration details are eligible, verification instructions will be sent."));
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(new ApiError(HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                        "The request could not be completed."));
     }
 
     public record ApiError(int status, String message) {}
