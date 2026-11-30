@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:identity-service-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  flyway:
+    enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+  config:
+    import: []
+
+server:
+  port: 0
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+app:
+  jwt:
+    issuer: http://localhost:8081
+    audience: library-management-api
+    key-id: identity-service-test-key
+    access-token-ttl-seconds: 300
+    refresh-token-ttl-seconds: 604800
+    private-key-path: classpath:test-keys/private.pem
+    public-key-path: classpath:test-keys/public.pem
+    revocation-cleanup-delay-ms: 3600000
+    refresh-cookie-name: TEST_REFRESH_TOKEN
+    refresh-cookie-path: /api/identity
+    refresh-cookie-secure: false
+    refresh-cookie-same-site: Lax
+
+  security:
+    internal-api-key: test-internal-api-key-that-is-long-enough
+    allowed-origin: http://localhost:5173
+
+  login-rate-limit:
+    max-failures: 5
+    window-ms: 900000
+    max-tracked-keys: 20000
+    cleanup-delay-ms: 3600000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,62 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:user-service-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  flyway:
+    enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+  mail:
+    host: localhost
+    port: 1025
+    username: test-user
+    password: test-password
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+server:
+  port: 0
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+app:
+  cors:
+    allowed-origin: http://localhost:5173
+
+  internal-auth:
+    api-key: test-internal-api-key-that-is-long-enough
+
+  mail:
+    from: noreply@example.test
+
+  otp:
+    expiry-minutes: 10
+    max-failed-attempts: 5
+    resend-cooldown-seconds: 60
+    cleanup-interval-ms: 3600000
+
+  jwt:
+    issuer: http://localhost:8081
+    audience: library-management-api
+    key-id: test-key
+    public-key-path: classpath:test-keys/public.pem
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
