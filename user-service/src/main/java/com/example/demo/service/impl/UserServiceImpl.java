@@ -77,12 +77,10 @@ public class UserServiceImpl implements UserService {
 		String username = normalizeUsername(user.getUsername());
 		String rawPassword = validatePassword(user.getPassword());
 
-		if (userRepository.existsByEmailIgnoreCase(email)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
-		}
-
-		if (userRepository.existsByUsernameIgnoreCase(username)) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "This username is already in use.");
+		if (userRepository.existsByEmailIgnoreCase(email)
+				|| userRepository.existsByUsernameIgnoreCase(username)) {
+			// Keep the public registration response indistinguishable for existing accounts.
+			return;
 		}
 
 		user.setEmail(email);
