@@ -30,8 +30,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
-        return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(new ApiError(HttpStatus.CONFLICT.value(), "An account with these details already exists."));
+        return ResponseEntity.accepted()
+                .body(new ApiError(HttpStatus.ACCEPTED.value(),
+                        "If the registration details are eligible, verification instructions will be sent."));
     }
 
     public record ApiError(int status, String message) {}
