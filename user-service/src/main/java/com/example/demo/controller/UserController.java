@@ -8,7 +8,6 @@ import com.example.demo.dto.VerifyEmailRequest;
 import com.example.demo.entity.User;
 import com.example.demo.service.UserService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,8 +32,8 @@ public class UserController {
         user.setEmail(request.email());
         user.setPassword(request.password());
         userService.register(user);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new ApiResponse("Account created. Check your email for the verification code."));
+        return ResponseEntity.accepted()
+                .body(new ApiResponse("If the registration details are eligible, verification instructions will be sent."));
     }
 
     @PostMapping("/verify")
