@@ -31,7 +31,7 @@ app:
     key-id: identity-service-test-key
     access-token-ttl-seconds: 300
     refresh-token-ttl-seconds: 604800
-    private-key-path: classpath:test-keys/private.pem
+    private-key-path: classpath:test-keys/test-private-key.pem
     public-key-path: classpath:test-keys/public.pem
     revocation-cleanup-delay-ms: 3600000
     refresh-cookie-name: TEST_REFRESH_TOKEN
