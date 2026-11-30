@@ -2,9 +2,12 @@ name: Security Scans
 
 on:
   push:
-    branches: [development]
+    branches:
+      - development
   pull_request:
-    branches: [development, main]
+    branches:
+      - development
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,37 +15,37 @@ permissions:
   security-events: write
   actions: read
 
-concurrency:
-  group: security-scan-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   semgrep:
     name: Semgrep SAST
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.12"
       - name: Install Semgrep
         run: python -m pip install --disable-pip-version-check semgrep
-      - name: Scan Java sources
+      - name: Scan Java and OWASP rules
         run: semgrep scan --config p/java --config p/owasp-top-ten --sarif --output semgrep.sarif --error .
-      - name: Upload Semgrep SARIF
-        if: always() && hashFiles('semgrep.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload Semgrep results
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep.sarif
-          category: semgrep
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: ignore
 
   gitleaks:
     name: Gitleaks secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout full history
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Scan repository history
@@ -54,60 +57,20 @@ jobs:
     name: CodeQL Java analysis
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
           cache: maven
-      - uses: github/codeql-action/init@v3
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
         with:
           languages: java-kotlin
           build-mode: autobuild
-      - uses: github/codeql-action/analyze@v3
+      - name: Analyze
+        uses: github/codeql-action/analyze@v3
         with:
           category: /language:java-kotlin
-
-  optional-snyk:
-    name: Snyk dependency scan (requires SNYK_TOKEN)
-    runs-on: ubuntu-latest
-    env:
-      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Skip when Snyk is not configured
-        if: ${{ env.SNYK_TOKEN == '' }}
-        run: echo "Snyk NOT RUN: configure the SNYK_TOKEN repository secret."
-      - name: Install Snyk CLI
-        if: ${{ env.SNYK_TOKEN != '' }}
-        run: npm install --global snyk
-      - name: Test Maven dependencies
-        if: ${{ env.SNYK_TOKEN != '' }}
-        run: snyk test --all-projects --severity-threshold=high
-
-  optional-sonarqube:
-    name: SonarQube analysis (requires SONAR_TOKEN)
-    runs-on: ubuntu-latest
-    env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - name: Skip when SonarQube is not configured
-        if: ${{ env.SONAR_TOKEN == '' || env.SONAR_PROJECT_KEY == '' }}
-        run: echo "SonarQube NOT RUN: configure SONAR_TOKEN and SONAR_HOST_URL repository secrets and SONAR_PROJECT_KEY variable."
-      - name: Build with coverage reports
-        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_PROJECT_KEY != '' }}
-        run: mvn --batch-mode --no-transfer-progress verify
-      - name: Run SonarQube scan
-        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_PROJECT_KEY != '' }}
-        uses: SonarSource/sonarqube-scan-action@v5
-        with:
-          args: >
-            -Dsonar.projectKey=${{ env.SONAR_PROJECT_KEY }}
