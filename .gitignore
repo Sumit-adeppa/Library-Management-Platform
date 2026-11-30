@@ -5,8 +5,8 @@ target/
 .mvn/wrapper/maven-wrapper.properties
 !**/src/main/**/target/
 !**/src/test/**/target/
-.kotlin
 **/target/
+.kotlin/
 *.class
 *.log
 hs_err_pid*
@@ -71,6 +71,7 @@ pnpm-debug.log*
 
 # Private keys and credentials
 **/private.pem
+**/test-private-key.pem
 **/private.key
 **/id_rsa
 **/id_ed25519
