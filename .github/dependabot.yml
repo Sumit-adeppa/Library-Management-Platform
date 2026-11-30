@@ -17,3 +17,55 @@ updates:
     labels:
       - "dependencies"
       - "java"
+
+    - package-ecosystem: "maven"
+    directory: "/service-discovery"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "service-discovery"
+
+  - package-ecosystem: "maven"
+    directory: "/api-gateway"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "api-gateway"
+
+  - package-ecosystem: "maven"
+    directory: "/user-service"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "user-service"
+
+  - package-ecosystem: "maven"
+    directory: "/identity-service"
+    target-branch: "development"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Kolkata"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "identity-service"
