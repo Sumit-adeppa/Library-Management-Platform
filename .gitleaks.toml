@@ -1,9 +1,0 @@
-[extend]
-useDefault = true
-
-[[allowlists]]
-description = "Allow only the exact historical Eureka placeholder assignment in .env.example; all other secret patterns remain enabled."
-condition = "AND"
-regexTarget = "line"
-paths = ['''(^|/)\.env\.example$''']
-regexes = ['''^EUREKA_PASSWORD=replace_with_a_64_character_hex_secret$''']
