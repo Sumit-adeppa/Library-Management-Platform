@@ -94,7 +94,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         PublicEndpointRateLimitFilter catalogLimiter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), prefix,
-                60_000, 120, 100, 10, 30, 5, 10, 3, 2, 20);
+                60_000, 120, 100, 10, 30, 5, 10, 3, 2, 20, 120, 20);
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange first = getExchange("/api/books", "192.0.2.30");
