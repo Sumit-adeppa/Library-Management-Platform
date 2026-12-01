@@ -46,7 +46,7 @@ class ProductionTransportSecurityValidatorTest {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", HTTPS_EUREKA, true, KEYSTORE, true, false,
                 DATABASE, true, true, true, 5000, 10000, 10000, "",
-                "jdbc:postgresql://db.internal:5432/library_users?sslmode=disable", "", ""));
+                "jdbc:postgresql://db.internal:5432/library_users?sslmode=disable", ""));
     }
 
     @Test
