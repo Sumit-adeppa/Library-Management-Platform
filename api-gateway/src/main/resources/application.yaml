@@ -73,7 +73,7 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_DEFAULT_ZONE}
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://discovery-client:replace_with_a_64_character_hex_secret@localhost:8761/eureka/}
     register-with-eureka: true
     fetch-registry: true
     healthcheck:
