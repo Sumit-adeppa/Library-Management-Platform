@@ -417,6 +417,6 @@ The required status-check names are `Maven CI`, `Semgrep`, `Gitleaks`, and `Code
 - `main`: protected default branch.
 - `development`: protected integration branch.
 - `feature/*`: feature or hardening work; open a pull request into `development`.
-- Promote validated changes from `development` to `main) through a separate pull request.
+- Promote validated changes from `development` to `main` through a separate pull request.
 
 Keep `.env`, database dumps, private keys, SMTP passwords, API keys, and production certificates out of Git. See [SECURITY.md](SECURITY.md).
