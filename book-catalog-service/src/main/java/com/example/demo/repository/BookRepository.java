@@ -19,9 +19,9 @@ public interface BookRepository extends JpaRepository<Book, UUID> {
             SELECT b FROM Book b
             WHERE b.active = true
               AND (:query IS NULL
-                   OR LOWER(b.title) LIKE LOWER(CONCAT('%', :query, '%'))
-                   OR LOWER(b.author) LIKE LOWER(CONCAT('%', :query, '%'))
-                   OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :query, '%')))
+                   OR LOWER(b.title) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '!'
+                   OR LOWER(b.author) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '!'
+                   OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :query, '%')) ESCAPE '!')
               AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
             """)
     Page<Book> searchActive(

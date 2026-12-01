@@ -71,6 +71,41 @@ class BookServiceTest {
         verify(repository).save(book);
     }
 
+
+    @Test
+    void rejectsOverlongPublicSearchTermsBeforeQueryingTheDatabase() {
+        ResponseStatusException longQuery = assertThrows(
+                ResponseStatusException.class,
+                () -> service.search("q".repeat(101), null, 0, 20, "title", "asc"));
+        ResponseStatusException longCategory = assertThrows(
+                ResponseStatusException.class,
+                () -> service.search(null, "c".repeat(81), 0, 20, "title", "asc"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, longQuery.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, longCategory.getStatusCode());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void rejectsExcessiveSearchOffsetsBeforeQueryingTheDatabase() {
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.search(null, null, 10_001, 10, "title", "asc"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void treatsLikeWildcardCharactersAsLiteralSearchText() {
+        when(repository.searchActive(eq("C!%!_!!"), isNull(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        service.search("C%_!", null, 0, 20, "title", "asc");
+
+        verify(repository).searchActive(eq("C!%!_!!"), isNull(), any());
+    }
+
     private BookUpsertRequest request(String isbn) {
         return new BookUpsertRequest(
                 isbn, "Clean Code", "Robert C. Martin", "Prentice Hall", 2008,

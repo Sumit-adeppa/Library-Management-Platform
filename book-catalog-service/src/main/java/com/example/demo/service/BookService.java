@@ -20,6 +20,9 @@ import java.util.UUID;
 public class BookService {
     private static final Set<String> ALLOWED_SORT_FIELDS =
             Set.of("title", "author", "category", "publicationYear", "createdAt");
+    private static final int MAX_QUERY_LENGTH = 100;
+    private static final int MAX_CATEGORY_LENGTH = 80;
+    private static final long MAX_SEARCH_OFFSET = 100_000L;
 
     private final BookRepository repository;
 
@@ -33,6 +36,10 @@ public class BookService {
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Page must be zero or greater and size must be between 1 and 100.");
+        }
+        if ((long) page * size > MAX_SEARCH_OFFSET) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "The requested search offset exceeds the supported limit.");
         }
 
         String sortField = sortBy == null || sortBy.isBlank() ? "title" : sortBy.trim();
@@ -48,8 +55,10 @@ public class BookService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sort direction must be asc or desc.");
         }
 
+        String normalizedQuery = normalizeSearchQuery(query);
+        String normalizedCategory = normalizeSearchCategory(category);
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortField));
-        Page<BookResponse> mapped = repository.searchActive(cleanFilter(query), cleanFilter(category), pageable)
+        Page<BookResponse> mapped = repository.searchActive(normalizedQuery, normalizedCategory, pageable)
                 .map(BookResponse::from);
 
         return new PagedBookResponse(
@@ -109,8 +118,33 @@ public class BookService {
         book.setActive(true);
     }
 
-    private String cleanFilter(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
+    private String normalizeSearchQuery(String value) {
+        String normalized = normalizeSearchTerm(value, MAX_QUERY_LENGTH, "query");
+        if (normalized == null) {
+            return null;
+        }
+        // The repository uses ! as the LIKE escape character. Treat user-supplied
+        // wildcard characters literally so a public search cannot turn into a
+        // deliberately broad match.
+        return normalized.replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+    }
+
+    private String normalizeSearchCategory(String value) {
+        return normalizeSearchTerm(value, MAX_CATEGORY_LENGTH, "category");
+    }
+
+    private String normalizeSearchTerm(String value, int maximumLength, String fieldName) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String normalized = value.trim();
+        if (normalized.length() > maximumLength) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, fieldName + " must not exceed " + maximumLength + " characters.");
+        }
+        return normalized;
     }
 
     private String cleanNullable(String value) {
