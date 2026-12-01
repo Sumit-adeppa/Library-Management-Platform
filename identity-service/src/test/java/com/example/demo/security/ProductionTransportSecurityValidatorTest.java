@@ -13,21 +13,21 @@ class ProductionTransportSecurityValidatorTest {
     void allowsLocalDevelopmentDefaults() {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
                 "development", "http://localhost:8761/eureka/", false, "", false,
-                true, false, "", "jdbc:postgresql://localhost:5432/library_identity", false, ""));
+                true, false, "", "jdbc:postgresql://localhost:5432/library_identity", false, "", "", ""));
     }
 
     @Test
     void rejectsProductionWithoutTlsOrRedisProtection() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "http://eureka.internal/eureka/", false, "", false,
-                true, false, "", DB, true, ""));
+                true, false, "", DB, true, "", "", ""));
     }
 
     @Test
     void rejectsProductionWhenNonSecureServicePortRemainsAdvertised() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
-                true, true, true, "redis-secret", DB, true, ""));
+                true, true, true, "redis-secret", DB, true, "", "", ""));
     }
 
     @Test
@@ -35,14 +35,14 @@ class ProductionTransportSecurityValidatorTest {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
                 true, false, true, "redis-secret",
-                "jdbc:postgresql://db.internal:5432/library_identity?sslmode=require", true, ""));
+                "jdbc:postgresql://db.internal:5432/library_identity?sslmode=require", true, "", "", ""));
     }
 
     @Test
     void rejectsProductionWithoutSecureRefreshCookie() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
-                true, false, true, "redis-secret", DB, false, ""));
+                true, false, true, "redis-secret", DB, false, "", "", ""));
     }
 
     @Test
@@ -55,13 +55,28 @@ class ProductionTransportSecurityValidatorTest {
     void rejectsContradictoryHikariSslModeOverride() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
-                true, false, true, "redis-secret", DB, true, "disable"));
+                true, false, true, "redis-secret", DB, true, "disable", "", ""));
+    }
+
+    @Test
+    void rejectsFlywayUrlWithoutVerifiedPostgresTls() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
+                true, false, true, "redis-secret", DB, true, "", 
+                "jdbc:postgresql://db.internal:5432/library_identity?sslmode=disable", ""));
+    }
+
+    @Test
+    void rejectsFlywayDriverPropertyThatDowngradesTls() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
+                true, false, true, "redis-secret", DB, true, "", "", "disable"));
     }
 
     @Test
     void acceptsProductionWithSecureTransportAndRefreshCookie() {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
-                true, false, true, "redis-secret", DB, true, ""));
+                true, false, true, "redis-secret", DB, true, "", "", ""));
     }
 }
