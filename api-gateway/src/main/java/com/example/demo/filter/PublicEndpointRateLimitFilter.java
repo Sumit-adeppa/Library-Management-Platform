@@ -14,7 +14,6 @@ import org.springframework.core.Ordered;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -22,12 +21,8 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Applies an atomic, Redis-backed source-address quota to public
- * authentication and account-verification endpoints.
- *
- * Only the direct transport peer address is used. Forwarded headers are
- * deliberately ignored because they are untrusted unless a deployment has
- * explicitly established and enforced a trusted-proxy boundary.
+ * Applies Redis-backed source, endpoint, and aggregate quotas. Forwarded
+ * client addresses are resolved only through explicitly trusted proxy CIDRs.
  */
 @Component
 public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
@@ -52,10 +47,24 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
             return 1
             """, Long.class);
 
+    private static final RedisScript<Long> AGGREGATE_BUDGET_SCRIPT = new DefaultRedisScript<>("""
+            local current = tonumber(redis.call('GET', KEYS[1]) or '0')
+            if current >= tonumber(ARGV[1]) then
+                return 0
+            end
+            local nextCount = redis.call('INCR', KEYS[1])
+            if nextCount == 1 then
+                redis.call('PEXPIRE', KEYS[1], ARGV[2])
+            end
+            return 1
+            """, Long.class);
+
     private final ReactiveStringRedisTemplate redis;
+    private final TrustedProxyAddressResolver addressResolver;
     private final String keyPrefix;
     private final long windowMillis;
     private final int globalLimit;
+    private final int aggregateLimit;
     private final int loginLimit;
     private final int refreshLimit;
     private final int registrationLimit;
@@ -64,23 +73,28 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
 
     public PublicEndpointRateLimitFilter(
             ReactiveStringRedisTemplate redis,
+            TrustedProxyAddressResolver addressResolver,
             @Value("${app.edge-rate-limit.key-prefix:library:gateway:edge-limit}") String keyPrefix,
             @Value("${app.edge-rate-limit.window-ms:60000}") long windowMillis,
             @Value("${app.edge-rate-limit.global-per-client-limit:120}") int globalLimit,
+            @Value("${app.edge-rate-limit.aggregate-per-minute-limit:10000}") int aggregateLimit,
             @Value("${app.edge-rate-limit.login-per-client-limit:10}") int loginLimit,
             @Value("${app.edge-rate-limit.refresh-per-client-limit:30}") int refreshLimit,
             @Value("${app.edge-rate-limit.registration-per-client-limit:5}") int registrationLimit,
             @Value("${app.edge-rate-limit.verification-per-client-limit:10}") int verificationLimit,
             @Value("${app.edge-rate-limit.resend-per-client-limit:3}") int resendLimit) {
         if (keyPrefix == null || keyPrefix.isBlank() || windowMillis < 1
-                || globalLimit < 1 || loginLimit < 1 || refreshLimit < 1
-                || registrationLimit < 1 || verificationLimit < 1 || resendLimit < 1) {
+                || globalLimit < 1 || aggregateLimit < 1 || loginLimit < 1
+                || refreshLimit < 1 || registrationLimit < 1 || verificationLimit < 1
+                || resendLimit < 1) {
             throw new IllegalArgumentException("Edge rate-limit configuration must be positive and non-blank.");
         }
         this.redis = redis;
+        this.addressResolver = addressResolver;
         this.keyPrefix = keyPrefix;
         this.windowMillis = windowMillis;
         this.globalLimit = globalLimit;
+        this.aggregateLimit = aggregateLimit;
         this.loginLimit = loginLimit;
         this.refreshLimit = refreshLimit;
         this.registrationLimit = registrationLimit;
@@ -98,8 +112,8 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        String clientHash = hashClientAddress(directClientAddress(exchange));
-        // The hash tag keeps both keys in the same Redis Cluster slot.
+        String clientHash = hashClientAddress(addressResolver.resolve(exchange));
+        // This per-client Lua script keys the per-client counters in one Redis slot.
         String hashTag = "{" + clientHash + "}";
         List<String> keys = List.of(
                 keyPrefix + ":" + hashTag + ":global",
@@ -113,10 +127,32 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
                         Long.toString(windowMillis))
                 .next()
                 .defaultIfEmpty(-1L)
+                .flatMap(allowed -> {
+                    if (allowed == 0L) {
+                        return reject(exchange, HttpStatus.TOO_MANY_REQUESTS);
+                    }
+                    if (allowed != 1L) {
+                        return reject(exchange, HttpStatus.SERVICE_UNAVAILABLE);
+                    }
+                    return applyAggregateBudget(exchange, chain);
+                })
+                .onErrorResume(DataAccessException.class,
+                        exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
+    private Mono<Void> applyAggregateBudget(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String aggregateKey = keyPrefix + ":aggregate:all-clients";
+        return redis.execute(
+                        AGGREGATE_BUDGET_SCRIPT,
+                        List.of(aggregateKey),
+                        Integer.toString(aggregateLimit),
+                        Long.toString(windowMillis))
+                .next()
+                .defaultIfEmpty(-1L)
                 .flatMap(allowed -> allowed == 1L
                         ? chain.filter(exchange)
                         : reject(exchange, allowed == 0L
-                                ? HttpStatus.TOO_MANY_REQUESTS
+                                ? HttpStatus.SERVICE_UNAVAILABLE
                                 : HttpStatus.SERVICE_UNAVAILABLE))
                 .onErrorResume(DataAccessException.class,
                         exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
@@ -136,16 +172,6 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
         };
     }
 
-    private String directClientAddress(ServerWebExchange exchange) {
-        InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
-        if (remote == null) {
-            return "unknown";
-        }
-        return remote.getAddress() == null
-                ? remote.getHostString()
-                : remote.getAddress().getHostAddress();
-    }
-
     private String hashClientAddress(String address) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -158,7 +184,7 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
 
     private Mono<Void> reject(ServerWebExchange exchange, HttpStatus status) {
         exchange.getResponse().setStatusCode(status);
-        if (status == HttpStatus.TOO_MANY_REQUESTS) {
+        if (status == HttpStatus.TOO_MANY_REQUESTS || status == HttpStatus.SERVICE_UNAVAILABLE) {
             long retryAfterSeconds = Math.max(1, (windowMillis + 999) / 1000);
             exchange.getResponse().getHeaders().set(
                     HttpHeaders.RETRY_AFTER, Long.toString(retryAfterSeconds));
