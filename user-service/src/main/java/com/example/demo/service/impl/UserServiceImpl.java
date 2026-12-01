@@ -113,12 +113,21 @@ public class UserServiceImpl implements UserService {
 
 		String email = normalizeEmail(emailAddress);
 
-		User user = userRepository.findByEmailForUpdate(email).orElseThrow(this::invalidOrExpiredCode);
+		User user = userRepository.findByEmailForUpdate(email).orElse(null);
 
-		OTP otp = otpRepository.findByEmailForUpdate(email).orElseThrow(this::invalidOrExpiredCode);
+		OTP otp = otpRepository.findByEmailForUpdate(email).orElse(null);
+
+		// Always perform one BCrypt comparison, even when the account or OTP is
+		// absent, so the expensive verification step does not disclose account state.
+		String submittedValue = submittedCode == null ? "" : submittedCode;
+		String storedHash = otp == null ? dummyOtpHash : otp.getCode();
+		boolean codeMatches = passwordEncoder.matches(submittedValue, storedHash);
+
+		if (user == null || otp == null) {
+			throw invalidOrExpiredCode();
+		}
 
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-
 		if (!otp.getExpiresAt().isAfter(now)) {
 			otpRepository.delete(otp);
 			throw invalidOrExpiredCode();
@@ -128,7 +137,7 @@ public class UserServiceImpl implements UserService {
 			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many verification attempts. Request a new code.");
 		}
 		
-		if (submittedCode == null || !passwordEncoder.matches(submittedCode, otp.getCode())) {
+		if (!codeMatches) {
 			otp.setFailedAttempts(otp.getFailedAttempts() + 1);
 			
 			otpRepository.save(otp);
