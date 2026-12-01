@@ -37,7 +37,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         filter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), "it:gateway-rate-limit:" + UUID.randomUUID(),
-                60_000, 120, 100, 2, 30, 5, 10, 3);
+                60_000, 120, 100, 2, 30, 5, 10, 3, 60, 20);
     }
 
     @AfterEach
@@ -69,7 +69,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         PublicEndpointRateLimitFilter globalLimiter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), prefix,
-                60_000, 1, 1, 10, 10, 10, 10, 10);
+                60_000, 1, 1, 10, 10, 10, 10, 10, 60, 20);
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange login = exchange("/api/identity/login", "192.0.2.20");
@@ -86,6 +86,34 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         // unique source addresses cannot allocate extra Redis keys after exhaustion.
         int redisKeys = redis.keys(prefix + ":*").collectList().block().size();
         assertEquals(3, redisKeys, "Only the first accepted request may create counters.");
+    }
+
+    @Test
+    void enforcesCatalogReadQuotaForTheSameDirectClientAddress() {
+        String prefix = "it:catalog-read:" + UUID.randomUUID();
+        ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
+        PublicEndpointRateLimitFilter catalogLimiter = new PublicEndpointRateLimitFilter(
+                redis, new TrustedProxyAddressResolver(""), prefix,
+                60_000, 120, 100, 10, 30, 5, 10, 3, 2, 20);
+        AtomicInteger forwarded = new AtomicInteger();
+
+        ServerWebExchange first = getExchange("/api/books", "192.0.2.30");
+        ServerWebExchange second = getExchange("/api/books", "192.0.2.30");
+        ServerWebExchange third = getExchange("/api/books", "192.0.2.30");
+        var chain = forwardAndCount(forwarded);
+
+        catalogLimiter.filter(first, chain).block(Duration.ofSeconds(5));
+        catalogLimiter.filter(second, chain).block(Duration.ofSeconds(5));
+        catalogLimiter.filter(third, chain).block(Duration.ofSeconds(5));
+
+        assertEquals(2, forwarded.get());
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, third.getResponse().getStatusCode());
+    }
+
+    private ServerWebExchange getExchange(String path, String clientAddress) {
+        return MockServerWebExchange.from(MockServerHttpRequest.get(path)
+                .remoteAddress(new InetSocketAddress(clientAddress, 12345))
+                .build());
     }
 
     private ServerWebExchange exchange(String path, String clientAddress) {

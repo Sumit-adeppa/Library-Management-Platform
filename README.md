@@ -1,6 +1,6 @@
 # Library Management Platform
 
-A Java 17, Spring Boot microservices backend for a library-management application. The repository currently contains four Spring Boot services: service discovery, an API Gateway, user management, and identity/authentication.
+A Java 17, Spring Boot microservices backend for a library-management application. The repository currently contains five Spring Boot services: service discovery, an API Gateway, user management, identity/authentication, and book catalog.
 
 ## Contents
 
@@ -23,14 +23,17 @@ flowchart TD
     Gateway -->|service lookup| Eureka[Eureka :8761]
     Gateway -->|Gateway key + TLS in production| Identity[Identity Service :8081]
     Gateway -->|Gateway key + TLS in production| User[User Service :8082]
+    Gateway -->|Gateway key + JWT for librarian writes| Catalog[Book Catalog Service :8083]
     Identity -->|account identity and credential verification| User
     Identity --> IdentityDB[(Identity PostgreSQL DB)]
     User --> UserDB[(User PostgreSQL DB)]
+    Catalog --> CatalogDB[(Catalog PostgreSQL DB)]
     Identity --> Redis[(Redis)]
     Gateway --> Redis
     User --> SMTP[Configured SMTP provider]
     Identity -. registers .-> Eureka
     User -. registers .-> Eureka
+    Catalog -. registers .-> Eureka
     Gateway -. registers .-> Eureka
 ```
 
@@ -38,6 +41,7 @@ flowchart TD
 
 - **Identity Service** owns refresh-token session records in its PostgreSQL database.
 - **User Service** owns user accounts and email-verification OTP records in its PostgreSQL database.
+- **Book Catalog Service** owns bibliographic metadata (ISBN, title, author, publisher, category, and description) in a separate PostgreSQL database. It does not own physical copy counts or loans.
 - **Redis** stores distributed login-failure/reservation state and Gateway source-address quotas.
 - **Eureka** provides service registration and discovery. Access is protected by HTTP Basic authentication; HTTPS is configurable for production.
 
@@ -51,6 +55,7 @@ The Gateway is the intended public API entry point. The identity service and use
 | `api-gateway` | 8080 | API routing, CORS, source-address throttling |
 | `identity-service` | 8081 | Login, JWT issuance, refresh-token rotation and logout |
 | `user-service` | 8082 | Registration, email verification, credential verification and user profile |
+| `book-catalog-service` | 8083 | Public book search/details and ADMIN/LIBRARIAN catalog maintenance |
 
 The ports are configurable through `.env`. The PostgreSQL servers are external prerequisites; create separate databases for the two services.
 
@@ -95,6 +100,7 @@ Redis failures fail closed for protected Gateway endpoints and identity login. A
 - The Identity-to-User service URL is configurable through `USER_SERVICE_BASE_URL`; production requires HTTPS with normal JVM certificate and hostname validation.
 - New registrations are assigned the `MEMBER` role by the User Service. Privileged roles must be granted through a controlled administrative process, not from the public registration request.
 - User profile access is JWT-protected and role-checked.
+- Book search/detail reads are public through the Gateway; catalog creation, updates, and archival require an ADMIN or LIBRARIAN JWT. Catalog reads and writes have separate per-client Gateway quotas.
 
 See [SECURITY.md](SECURITY.md) for production requirements and vulnerability reporting.
 
@@ -111,7 +117,44 @@ All public application requests should be sent through the API Gateway at `http:
 | POST | `/api/identity/refresh` | Refresh and CSRF cookies required | Rotates the refresh token and issues a new access token |
 | POST | `/api/identity/logout` | CSRF cookie/header required | Revokes the refresh-token family and clears cookies |
 | GET | `/api/users/me` | Bearer JWT | Returns the authenticated user's profile |
+| GET | `/api/books` | Public through Gateway | Searches active catalog records with pagination and optional title/author/ISBN/category filters |
+| GET | `/api/books/{id}` | Public through Gateway | Returns one active book record |
+| POST | `/api/librarian/books` | ADMIN or LIBRARIAN | Creates a catalog record |
+| PUT | `/api/librarian/books/{id}` | ADMIN or LIBRARIAN | Updates catalog metadata |
+| DELETE | `/api/librarian/books/{id}` | ADMIN or LIBRARIAN | Archives a record without deleting its metadata |
 | GET | `/.well-known/jwks.json` | Public | Returns the public signing key set |
+
+### Book catalog search and maintenance
+
+Search active books through the Gateway:
+
+```http
+GET /api/books?query=clean&category=Software%20Engineering&page=0&size=20&sortBy=title&direction=asc
+```
+
+Create a catalog record as an ADMIN or LIBRARIAN:
+
+```http
+POST /api/librarian/books
+Authorization: Bearer <access-token>
+Content-Type: application/json
+```
+
+```json
+{
+  "isbn": "978-0-306-40615-7",
+  "title": "Clean Code",
+  "author": "Robert C. Martin",
+  "publisher": "Prentice Hall",
+  "publicationYear": 2008,
+  "category": "Software Engineering",
+  "description": "A handbook of agile software craftsmanship.",
+  "language": "English",
+  "edition": "First"
+}
+```
+
+The service normalizes ISBN formatting and validates ISBN-10 or ISBN-13 checksums before persistence. ISBN is unique within the catalog. Deactivation is a soft archive; it preserves bibliographic history for future circulation records. Search results expose only active entries and enforce a maximum page size of 100.
 
 ### Registration
 
@@ -243,6 +286,28 @@ sequenceDiagram
     Identity-->>Client: JWT body + HTTP-only refresh cookie + CSRF cookie
 ```
 
+### Book catalog read and librarian write lifecycle
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Gateway
+    participant Catalog as Book Catalog Service
+    participant DB as Catalog PostgreSQL
+
+    Client->>Gateway: GET /api/books?query=...
+    Gateway->>Gateway: Apply catalog-read and global client quotas
+    Gateway->>Catalog: Forward with Gateway key
+    Catalog->>DB: Search active metadata with pagination
+    Catalog-->>Client: Paged catalog results
+    Client->>Gateway: POST /api/librarian/books + Bearer JWT
+    Gateway->>Gateway: Apply catalog-write and global client quotas
+    Gateway->>Catalog: Forward with Gateway key and JWT
+    Catalog->>Catalog: Validate RS256 issuer, audience and ADMIN/LIBRARIAN role
+    Catalog->>DB: Insert/update bibliographic metadata
+    Catalog-->>Client: 201 Created / 200 OK
+```
+
 ### Refresh-token rotation
 
 ```mermaid
@@ -311,6 +376,7 @@ Create two databases on your local PostgreSQL instance:
 ```sql
 CREATE DATABASE library_identity;
 CREATE DATABASE library_users;
+CREATE DATABASE library_catalog;
 ```
 
 Set `IDENTITY_DB_URL`, `USER_DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`. Flyway migrations create the service-owned tables. Hibernate schema mode is `validate`; it does not generate production schema changes.
@@ -337,6 +403,7 @@ Run each command in a separate terminal from the repository root, with the root 
 ```bash
 mvn -pl service-discovery spring-boot:run
 mvn -pl user-service spring-boot:run
+mvn -pl book-catalog-service spring-boot:run
 mvn -pl identity-service spring-boot:run
 mvn -pl api-gateway spring-boot:run
 ```
@@ -361,6 +428,8 @@ The complete template is in `.env.example`.
 | `API_GATEWAY_PORT` | Gateway port; default 8080 |
 | `IDENTITY_SERVICE_PORT` | Identity service port; default 8081 |
 | `USER_SERVICE_PORT` | User service port; default 8082 |
+| `BOOK_CATALOG_SERVICE_PORT`, `BOOK_CATALOG_DB_URL` | Book Catalog port (8083) and its PostgreSQL database |
+| `BOOK_CATALOG_TLS_*`, `BOOK_CATALOG_NON_SECURE_PORT_ENABLED` | Catalog service TLS keystore and secure-port metadata |
 | `IDENTITY_DB_URL`, `USER_DB_URL` | Separate PostgreSQL JDBC URLs |
 | `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL credentials |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis connection settings shared by Identity and Gateway |
@@ -381,6 +450,7 @@ The complete template is in `.env.example`.
 | `OTP_EXPIRY_MINUTES`, `OTP_MAX_FAILED_ATTEMPTS`, `OTP_RESEND_COOLDOWN_SECONDS` | Email-verification controls |
 | `LOGIN_RATE_LIMIT_*` | Identity per-account rate-limit configuration |
 | `GATEWAY_RATE_LIMIT_*` | Gateway source-address rate-limit configuration |
+| `GATEWAY_RATE_LIMIT_CATALOG_READ_PER_CLIENT`, `GATEWAY_RATE_LIMIT_CATALOG_WRITE_PER_CLIENT` | Catalog read/write quotas per direct client address (defaults 60/20 per minute) |
 
 For production, set `APP_ENV=production`, `JWT_REFRESH_COOKIE_SECURE=true`, enable Identity/User/Eureka TLS with valid PKCS12 keystores, set `EUREKA_DEFAULT_ZONE` and `USER_SERVICE_BASE_URL` to trusted HTTPS URLs, set `REDIS_SSL_ENABLED=true` with authentication, and keep database, Redis, Eureka, Identity Service, and User Service ports private. Configure exact proxy CIDRs only when the Gateway is behind a trusted proxy. The Gateway credential is an additional application-layer gate, not a replacement for private networking or TLS.
 

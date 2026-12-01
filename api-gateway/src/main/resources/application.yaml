@@ -49,6 +49,10 @@ spring:
               predicates:
                 - Path=/api/users/me
                 - Method=GET
+            - id: book-catalog-api
+              uri: lb://book-catalog-service
+              predicates:
+                - Path=/api/books,/api/books/**,/api/librarian/books,/api/librarian/books/**
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:
@@ -99,6 +103,8 @@ app:
     registration-per-client-limit: ${GATEWAY_RATE_LIMIT_REGISTRATION_PER_CLIENT:5}
     verification-per-client-limit: ${GATEWAY_RATE_LIMIT_VERIFICATION_PER_CLIENT:10}
     resend-per-client-limit: ${GATEWAY_RATE_LIMIT_RESEND_PER_CLIENT:3}
+    catalog-read-per-client-limit: ${GATEWAY_RATE_LIMIT_CATALOG_READ_PER_CLIENT:60}
+    catalog-write-per-client-limit: ${GATEWAY_RATE_LIMIT_CATALOG_WRITE_PER_CLIENT:20}
 
 management:
   endpoints:

@@ -1,0 +1,70 @@
+spring:
+  config:
+    import:
+      - "optional:file:./.env[.properties]"
+      - "optional:file:../.env[.properties]"
+  application:
+    name: book-catalog-service
+  datasource:
+    url: ${BOOK_CATALOG_DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+  jpa:
+    open-in-view: false
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+
+server:
+  port: ${BOOK_CATALOG_SERVICE_PORT:8083}
+  ssl:
+    enabled: ${BOOK_CATALOG_TLS_ENABLED:false}
+    key-store: ${BOOK_CATALOG_TLS_KEY_STORE:}
+    key-store-password: ${BOOK_CATALOG_TLS_KEY_STORE_PASSWORD:}
+    key-store-type: ${BOOK_CATALOG_TLS_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${BOOK_CATALOG_TLS_KEY_ALIAS:}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://discovery-client:replace_with_a_64_character_hex_secret@localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    secure-port-enabled: ${BOOK_CATALOG_TLS_ENABLED:false}
+    secure-port: ${BOOK_CATALOG_SERVICE_PORT:8083}
+    non-secure-port-enabled: ${BOOK_CATALOG_NON_SECURE_PORT_ENABLED:true}
+
+app:
+  environment: ${APP_ENV:development}
+  security:
+    gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
+  jwt:
+    issuer: ${JWT_ISSUER}
+    audience: ${JWT_AUDIENCE}
+    public-key-path: ${JWT_PUBLIC_KEY_PATH}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

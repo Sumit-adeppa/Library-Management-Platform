@@ -23,6 +23,7 @@
         <module>api-gateway</module>
         <module>user-service</module>
         <module>identity-service</module>
+        <module>book-catalog-service</module>
     </modules>
 
     <properties>
