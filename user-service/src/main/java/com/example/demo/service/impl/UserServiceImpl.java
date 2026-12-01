@@ -147,6 +147,17 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	@Transactional(readOnly = true)
+	public Optional<UUID> resolveLoginAccountId(String identifier) {
+		String normalized = normalizeIdentifier(identifier);
+		if (normalized.isBlank()) return Optional.empty();
+
+		return userRepository.findByEmailIgnoreCase(normalized)
+				.or(() -> userRepository.findByUsernameIgnoreCase(normalized))
+				.map(User::getId);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<CredentialPrincipalResponse> verifyCredentials(String identifier, String rawPassword) {
 		
 		String normalized = normalizeIdentifier(identifier);
