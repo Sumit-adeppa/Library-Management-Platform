@@ -50,9 +50,9 @@ class UserCredentialClientBuilderSelectionTest {
                 loadBalancedBuilder,
                 directBuilder,
                 "test-internal-api-key-that-is-at-least-32-characters",
-                "http://user-service");
+                "http://user-service", false, "development");
 
-        verify(loadBalancedBuilder).baseUrl("http://user-service");
+        verify(loadBalancedBuilder).baseUrl("http://user-service", false, "development");
         verifyNoInteractions(directBuilder);
         assertTrue(UserCredentialClient.isEurekaServiceId("http://user-service"));
     }
@@ -63,11 +63,23 @@ class UserCredentialClientBuilderSelectionTest {
                 loadBalancedBuilder,
                 directBuilder,
                 "test-internal-api-key-that-is-at-least-32-characters",
-                "https://users.internal.example");
+                "https://users.internal.example", true, "production");
 
-        verify(directBuilder).baseUrl("https://users.internal.example");
+        verify(directBuilder).baseUrl("https://users.internal.example", true, "production");
         verifyNoInteractions(loadBalancedBuilder);
         assertFalse(UserCredentialClient.isEurekaServiceId("https://users.internal.example"));
+    }
+
+    @Test
+    void rejectsPlainHttpWhenProductionRequiresTls() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                () -> new UserCredentialClient(
+                        loadBalancedBuilder,
+                        directBuilder,
+                        "test-internal-api-key-that-is-at-least-32-characters",
+                        "http://users.internal.example:8443",
+                        false,
+                        "production"));
     }
 
     @Test
@@ -76,9 +88,9 @@ class UserCredentialClientBuilderSelectionTest {
                 loadBalancedBuilder,
                 directBuilder,
                 "test-internal-api-key-that-is-at-least-32-characters",
-                "http://users.internal.example:8443");
+                "http://users.internal.example:8443", false, "development");
 
-        verify(directBuilder).baseUrl("http://users.internal.example:8443");
+        verify(directBuilder).baseUrl("http://users.internal.example:8443", false, "development");
         verifyNoInteractions(loadBalancedBuilder);
     }
 }
