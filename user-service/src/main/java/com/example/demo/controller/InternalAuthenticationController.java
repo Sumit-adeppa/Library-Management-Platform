@@ -1,5 +1,7 @@
 package com.example.demo.controller;
 
+import com.example.demo.dto.AccountIdentityRequest;
+import com.example.demo.dto.AccountIdentityResponse;
 import com.example.demo.dto.CredentialPrincipalResponse;
 import com.example.demo.dto.CredentialVerificationRequest;
 import com.example.demo.service.UserService;
@@ -34,6 +36,16 @@ public class InternalAuthenticationController {
         }
         this.userService = userService;
         this.configuredApiKey = normalizedApiKey;
+    }
+
+    @PostMapping("/resolve")
+    public ResponseEntity<AccountIdentityResponse> resolve(
+            @RequestHeader(value = API_KEY_HEADER, required = false) String suppliedApiKey,
+            @Valid @RequestBody AccountIdentityRequest request) {
+        requireValidApiKey(suppliedApiKey);
+        return userService.resolveLoginAccountId(request.identifier())
+                .map(id -> ResponseEntity.ok(new AccountIdentityResponse(id)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @PostMapping("/verify")
