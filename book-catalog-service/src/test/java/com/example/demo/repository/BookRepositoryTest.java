@@ -33,6 +33,17 @@ class BookRepositoryTest {
         assertEquals("Practical Guide to 100% Coverage", result.getContent().get(0).getTitle());
     }
 
+    @Test
+    void findsBooksUsingFormattedIsbnSearchInput() {
+        repository.save(book("9780306406157", "Clean Code"));
+
+        Page<Book> result = repository.searchActive(
+                "978-0-306-40615-7", "9780306406157", null, PageRequest.of(0, 20));
+
+        assertEquals(1, result.getTotalElements());
+        assertEquals("Clean Code", result.getContent().get(0).getTitle());
+    }
+
     private Book book(String isbn, String title) {
         Book book = new Book();
         book.setIsbn(isbn);

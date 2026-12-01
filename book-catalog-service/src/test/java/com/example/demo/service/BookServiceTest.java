@@ -98,12 +98,24 @@ class BookServiceTest {
 
     @Test
     void treatsLikeWildcardCharactersAsLiteralSearchText() {
-        when(repository.searchActive(eq("C!%!_!!"), isNull(), any()))
+        when(repository.searchActive(eq("C!%!_!!"), isNull(), isNull(), any()))
                 .thenReturn(org.springframework.data.domain.Page.empty());
 
         service.search("C%_!", null, 0, 20, "title", "asc");
 
-        verify(repository).searchActive(eq("C!%!_!!"), isNull(), any());
+        verify(repository).searchActive(eq("C!%!_!!"), isNull(), isNull(), any());
+    }
+
+    @Test
+    void normalizesFormattedIsbnSearchWithoutChangingTheTitleAuthorSearchTerm() {
+        when(repository.searchActive(
+                eq("978-0-306-40615-7"), eq("9780306406157"), isNull(), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+
+        service.search("978-0-306-40615-7", null, 0, 20, "title", "asc");
+
+        verify(repository).searchActive(
+                eq("978-0-306-40615-7"), eq("9780306406157"), isNull(), any());
     }
 
     private BookUpsertRequest request(String isbn) {

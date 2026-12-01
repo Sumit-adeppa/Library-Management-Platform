@@ -56,9 +56,11 @@ public class BookService {
         }
 
         String normalizedQuery = normalizeSearchQuery(query);
+        String normalizedIsbn = normalizeSearchIsbn(query);
         String normalizedCategory = normalizeSearchCategory(category);
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sortField));
-        Page<BookResponse> mapped = repository.searchActive(normalizedQuery, normalizedCategory, pageable)
+        Page<BookResponse> mapped = repository.searchActive(
+                        normalizedQuery, normalizedIsbn, normalizedCategory, pageable)
                 .map(BookResponse::from);
 
         return new PagedBookResponse(
@@ -129,6 +131,19 @@ public class BookService {
         return normalized.replace("!", "!!")
                 .replace("%", "!%")
                 .replace("_", "!_");
+    }
+
+    private String normalizeSearchIsbn(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        String isbn = value.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
+        boolean isbn13 = isbn.length() == 13 && isbn.chars().allMatch(Character::isDigit);
+        boolean isbn10 = isbn.length() == 10
+                && isbn.substring(0, 9).chars().allMatch(Character::isDigit)
+                && (Character.isDigit(isbn.charAt(9)) || isbn.charAt(9) == 'X');
+        return isbn13 || isbn10 ? isbn : null;
     }
 
     private String normalizeSearchCategory(String value) {
