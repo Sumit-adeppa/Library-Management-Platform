@@ -15,17 +15,20 @@ public class ProductionTransportSecurityValidator {
             @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
             @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTlsEnabled,
             @Value("${spring.data.redis.password:}") String redisPassword,
-            @Value("${spring.datasource.url}") String datasourceUrl) {
+            @Value("${spring.datasource.url}") String datasourceUrl,
+            @Value("${app.jwt.refresh-cookie-secure:false}") boolean refreshCookieSecure) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled || !redisTlsEnabled
                 || redisPassword == null || redisPassword.isBlank()
-                || !usesPostgresVerifyFull(datasourceUrl))) {
+                || !usesPostgresVerifyFull(datasourceUrl)
+                || !refreshCookieSecure)) {
             throw new IllegalStateException(
-                    "Production Identity Service requires HTTPS Eureka, a secure-only TLS service port, authenticated TLS Redis, and PostgreSQL sslmode=verify-full.");
+                    "Production Identity Service requires HTTPS Eureka, secure-only service TLS, authenticated TLS Redis, PostgreSQL sslmode=verify-full, and Secure refresh cookies.");
         }
     }
+
     static boolean usesPostgresVerifyFull(String jdbcUrl) {
         if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) return false;
         int queryStart = jdbcUrl.indexOf('?');
@@ -37,6 +40,7 @@ public class ProductionTransportSecurityValidator {
         }
         return false;
     }
+
     private boolean isHttps(String value) {
         return value != null && value.regionMatches(true, 0, "https://", 0, 8);
     }
