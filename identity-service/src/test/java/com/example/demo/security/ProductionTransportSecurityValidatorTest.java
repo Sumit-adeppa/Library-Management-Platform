@@ -1,38 +1,35 @@
 package com.example.demo.security;
 
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProductionTransportSecurityValidatorTest {
-    @Test
-    void allowsLocalDevelopmentDefaults() {
+    private static final String DB = "jdbc:postgresql://db.internal:5432/library_identity?sslmode=verify-full";
+
+    @Test void allowsLocalDevelopmentDefaults() {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
-                "development", "http://localhost:8761/eureka/", false, "", false,
-                true, false, ""));
+                "development", "http://localhost:8761/eureka/", false, "", false, true,
+                false, "", "jdbc:postgresql://localhost:5432/library_identity"));
     }
-
-    @Test
-    void rejectsProductionWithoutTlsOrRedisProtection() {
-        assertThrows(IllegalStateException.class, () ->
-                new ProductionTransportSecurityValidator(
-                        "production", "http://eureka.internal/eureka/", false, "", false,
-                        true, false, ""));
+    @Test void rejectsProductionWithoutTlsOrRedisProtection() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "production", "http://eureka.internal/eureka/", false, "", false, true, false, "", DB));
     }
-
-    @Test
-    void rejectsProductionWhenNonSecureServicePortRemainsAdvertised() {
-        assertThrows(IllegalStateException.class, () ->
-                new ProductionTransportSecurityValidator(
-                        "production", "https://eureka.internal/eureka/", true,
-                        "file:/run/secrets/identity.p12", true, true, true, "redis-secret"));
+    @Test void rejectsProductionWhenNonSecureServicePortRemainsAdvertised() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
+                true, true, true, "redis-secret", DB));
     }
-
-    @Test
-    void acceptsProductionWithSecureServicePortsAndTlsRedis() {
+    @Test void rejectsProductionWithoutVerifiedDatabaseTls() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
+                true, false, true, "redis-secret",
+                "jdbc:postgresql://db.internal:5432/library_identity?sslmode=require"));
+    }
+    @Test void acceptsProductionWithSecureTransportOnEveryDependency() {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
-                "production", "https://eureka.internal/eureka/", true,
-                "file:/run/secrets/identity.p12", true, false, true, "redis-secret"));
+                "production", "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12",
+                true, false, true, "redis-secret", DB));
     }
 }

@@ -11,16 +11,27 @@ public class ProductionTransportSecurityValidator {
             @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.instance.secure-port-enabled:false}") boolean secureInstance,
-            @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled) {
+            @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
+            @Value("${spring.datasource.url}") String datasourceUrl) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
-                || nonSecurePortEnabled)) {
+                || nonSecurePortEnabled || !usesPostgresVerifyFull(datasourceUrl))) {
             throw new IllegalStateException(
-                    "Production Book Catalog Service requires HTTPS Eureka and a secure-only TLS service port.");
+                    "Production Book Catalog Service requires HTTPS Eureka, a secure-only TLS service port, and PostgreSQL sslmode=verify-full.");
         }
     }
-
+    static boolean usesPostgresVerifyFull(String jdbcUrl) {
+        if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) return false;
+        int queryStart = jdbcUrl.indexOf('?');
+        if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) return false;
+        for (String parameter : jdbcUrl.substring(queryStart + 1).split("&")) {
+            String[] pair = parameter.split("=", 2);
+            if (pair.length == 2 && "sslmode".equalsIgnoreCase(pair[0])
+                    && "verify-full".equalsIgnoreCase(pair[1])) return true;
+        }
+        return false;
+    }
     private boolean isHttps(String value) {
         return value != null && value.regionMatches(true, 0, "https://", 0, 8);
     }
