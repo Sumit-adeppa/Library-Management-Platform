@@ -102,8 +102,20 @@ public class LoginRateLimiter {
         this.reservationTtlMillis = reservationTtlMillis;
     }
 
-    public Reservation reserve(String identifier) {
-        String accountHash = hashIdentifier(identifier);
+    public Reservation reserveAccount(String canonicalAccountId) {
+        return reserveScoped("account", canonicalAccountId);
+    }
+
+    public Reservation reserveUnknownIdentifier(String identifier) {
+        return reserveScoped("unknown-identifier", identifier);
+    }
+
+    private Reservation reserveScoped(String namespace, String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new IllegalArgumentException("A non-blank login identity is required.");
+        }
+        String scopedIdentity = namespace + ":" + identifier.trim().toLowerCase(Locale.ROOT);
+        String accountHash = hashIdentifier(scopedIdentity);
         String failureKey = keyPrefix + ":failure:" + accountHash;
         String reservationKey = keyPrefix + ":inflight:" + accountHash;
         String trackedAccountsKey = keyPrefix + ":tracked-accounts";
