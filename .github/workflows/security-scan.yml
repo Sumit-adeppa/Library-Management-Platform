@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   semgrep:
-    name: Semgrep SAST
+    name: Semgrep
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -44,7 +44,7 @@ jobs:
           if-no-files-found: ignore
 
   gitleaks:
-    name: Gitleaks secret scan
+    name: Gitleaks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout full history
