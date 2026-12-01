@@ -133,14 +133,9 @@ class LoginRateLimiterRedisIntegrationTest {
 
     @Test
     void registryCapsDistinctAccountIdentities() {
+        StringRedisTemplate redis = redisTemplate();
         LoginRateLimiter smallLimiter = new LoginRateLimiter(
-                new StringRedisTemplate(connectionFactory), 2, 5_000,
-                keyPrefix + ":capacity", 2, 2_000);
-        // Initialize the template after constructing it with the existing factory.
-        // It uses the same Redis server but a separate prefix for this test.
-        StringRedisTemplate redis = new StringRedisTemplate(connectionFactory);
-        redis.afterPropertiesSet();
-        smallLimiter = new LoginRateLimiter(redis, 2, 5_000, keyPrefix + ":capacity", 2, 2_000);
+                redis, 2, 5_000, keyPrefix + ":capacity", 2, 2_000);
 
         LoginRateLimiter.Reservation first = smallLimiter.reserve("capacity-a@example.com");
         LoginRateLimiter.Reservation second = smallLimiter.reserve("capacity-b@example.com");
