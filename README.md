@@ -116,7 +116,7 @@ All public application requests should be sent through the API Gateway at `http:
 | POST | `/api/identity/login` | Public | Authenticates by email or username; returns an access-token response and refresh/CSRF cookies |
 | POST | `/api/identity/refresh` | Refresh and CSRF cookies required | Rotates the refresh token and issues a new access token |
 | POST | `/api/identity/logout` | CSRF cookie/header required | Revokes the refresh-token family and clears cookies |
-| GET | `/api/users/me` | Bearer JWT | Returns the authenticated user's profile |
+| GET | `/api/users/me` | Bearer JWT | Returns the authenticated user's profile; per-client profile-read quota applies |
 | GET | `/api/books` | Public through Gateway | Searches active catalog records with pagination and optional title/author/ISBN/category filters |
 | GET | `/api/books/{id}` | Public through Gateway | Returns one active book record |
 | POST | `/api/librarian/books` | ADMIN or LIBRARIAN | Creates a catalog record |

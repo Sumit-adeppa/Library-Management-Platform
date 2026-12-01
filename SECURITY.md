@@ -46,7 +46,7 @@ Controls present in the source include:
 - Gateway-to-service authentication: the Gateway replaces caller-supplied gateway-key headers with its configured secret, and Identity/User public API paths reject requests without that secret.
 - HTTP Basic authentication on the Eureka registry, with production startup checks for HTTPS and secure service registration.
 - Production startup checks requiring TLS for Redis, Eureka, Identity/User service instance traffic, and Book Catalog service traffic.
-- Public catalog reads and privileged catalog writes have separate Redis-backed per-client quotas at the Gateway.
+- Public catalog reads, privileged catalog writes, authenticated profile reads, and logout requests have separate Redis-backed per-client quotas at the Gateway.
 - Maven CI, Semgrep, Gitleaks, and CodeQL workflows.
 
 ## Required production deployment controls

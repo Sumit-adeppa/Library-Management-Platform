@@ -10,7 +10,7 @@ class PublicEndpointRateLimitFilterTest {
     @Test
     void assignsStrictLimitsToSensitivePublicPostEndpoints() {
         PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(
-                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3, 60, 20);
+                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3, 60, 20, 120, 20);
 
         assertEquals(new PublicEndpointRateLimitFilter.RateLimitPolicy("login", 10),
                 filter.policyFor("POST", "/api/identity/login"));
@@ -35,9 +35,12 @@ class PublicEndpointRateLimitFilterTest {
     @Test
     void doesNotThrottleUnlistedPaths() {
         PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(
-                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3, 60, 20);
+                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3, 60, 20, 120, 20);
 
-        assertNull(filter.policyFor("GET", "/api/users/me"));
+        assertEquals(new PublicEndpointRateLimitFilter.RateLimitPolicy("profile-read", 120),
+                filter.policyFor("GET", "/api/users/me"));
+        assertEquals(new PublicEndpointRateLimitFilter.RateLimitPolicy("logout", 20),
+                filter.policyFor("POST", "/api/identity/logout"));
         assertNull(filter.policyFor("POST", "/api/users/not-a-public-endpoint"));
     }
 }
