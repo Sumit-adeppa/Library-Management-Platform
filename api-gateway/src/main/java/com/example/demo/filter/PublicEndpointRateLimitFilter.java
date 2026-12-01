@@ -19,6 +19,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Applies Redis-backed source, endpoint, and aggregate quotas. Forwarded
@@ -112,6 +113,32 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
+        // Consume the bounded aggregate budget first. Once this budget is
+        // exhausted, no attacker-controlled client address can allocate its
+        // own Redis keys.
+        return applyAggregateBudget(exchange,
+                () -> applyClientRateLimit(exchange, policy, chain));
+    }
+
+    private Mono<Void> applyAggregateBudget(
+            ServerWebExchange exchange, Supplier<Mono<Void>> next) {
+        String aggregateKey = keyPrefix + ":aggregate:all-clients";
+        return redis.execute(
+                        AGGREGATE_BUDGET_SCRIPT,
+                        List.of(aggregateKey),
+                        Integer.toString(aggregateLimit),
+                        Long.toString(windowMillis))
+                .next()
+                .defaultIfEmpty(-1L)
+                .flatMap(allowed -> allowed == 1L
+                        ? next.get()
+                        : reject(exchange, HttpStatus.SERVICE_UNAVAILABLE))
+                .onErrorResume(DataAccessException.class,
+                        exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
+    }
+
+    private Mono<Void> applyClientRateLimit(
+            ServerWebExchange exchange, RateLimitPolicy policy, GatewayFilterChain chain) {
         String clientHash = hashClientAddress(addressResolver.resolve(exchange));
         // This per-client Lua script keys the per-client counters in one Redis slot.
         String hashTag = "{" + clientHash + "}";
@@ -127,32 +154,10 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
                         Long.toString(windowMillis))
                 .next()
                 .defaultIfEmpty(-1L)
-                .flatMap(allowed -> {
-                    if (allowed == 0L) {
-                        return reject(exchange, HttpStatus.TOO_MANY_REQUESTS);
-                    }
-                    if (allowed != 1L) {
-                        return reject(exchange, HttpStatus.SERVICE_UNAVAILABLE);
-                    }
-                    return applyAggregateBudget(exchange, chain);
-                })
-                .onErrorResume(DataAccessException.class,
-                        exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
-    }
-
-    private Mono<Void> applyAggregateBudget(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String aggregateKey = keyPrefix + ":aggregate:all-clients";
-        return redis.execute(
-                        AGGREGATE_BUDGET_SCRIPT,
-                        List.of(aggregateKey),
-                        Integer.toString(aggregateLimit),
-                        Long.toString(windowMillis))
-                .next()
-                .defaultIfEmpty(-1L)
                 .flatMap(allowed -> allowed == 1L
                         ? chain.filter(exchange)
                         : reject(exchange, allowed == 0L
-                                ? HttpStatus.SERVICE_UNAVAILABLE
+                                ? HttpStatus.TOO_MANY_REQUESTS
                                 : HttpStatus.SERVICE_UNAVAILABLE))
                 .onErrorResume(DataAccessException.class,
                         exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
