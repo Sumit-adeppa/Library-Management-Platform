@@ -54,9 +54,10 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ServerWebExchange second = exchange("/api/identity/login", "192.0.2.10");
         ServerWebExchange third = exchange("/api/identity/login", "192.0.2.10");
 
-        filter.filter(first, this::forwardAndCount(forwarded)).block(Duration.ofSeconds(5));
-        filter.filter(second, this::forwardAndCount(forwarded)).block(Duration.ofSeconds(5));
-        filter.filter(third, this::forwardAndCount(forwarded)).block(Duration.ofSeconds(5));
+        var chain = forwardAndCount(forwarded);
+        filter.filter(first, chain).block(Duration.ofSeconds(5));
+        filter.filter(second, chain).block(Duration.ofSeconds(5));
+        filter.filter(third, chain).block(Duration.ofSeconds(5));
 
         assertEquals(2, forwarded.get());
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, third.getResponse().getStatusCode());
@@ -73,8 +74,9 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ServerWebExchange login = exchange("/api/identity/login", "192.0.2.20");
         ServerWebExchange registration = exchange("/api/users/register", "192.0.2.20");
 
-        globalLimiter.filter(login, this::forwardAndCount(forwarded)).block(Duration.ofSeconds(5));
-        globalLimiter.filter(registration, this::forwardAndCount(forwarded)).block(Duration.ofSeconds(5));
+        var chain = forwardAndCount(forwarded);
+        globalLimiter.filter(login, chain).block(Duration.ofSeconds(5));
+        globalLimiter.filter(registration, chain).block(Duration.ofSeconds(5));
 
         assertEquals(1, forwarded.get());
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, registration.getResponse().getStatusCode());
