@@ -54,6 +54,9 @@ eureka:
     prefer-ip-address: true
 
 app:
+  environment: ${APP_ENV:development}
+  security:
+    gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
   cors:
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
   internal-auth:
