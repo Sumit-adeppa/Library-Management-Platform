@@ -44,9 +44,10 @@ public class LoginRateLimiter {
                 return -2
             end
 
-            if not tracked then
-                redis.call('ZADD', KEYS[3], now + tonumber(ARGV[3]), ARGV[4])
-            end
+            -- Refresh the tracked-account lease on every request. This keeps
+            -- the registry entry alive at least as long as the account's
+            -- latest failure counter can remain in Redis.
+            redis.call('ZADD', KEYS[3], now + tonumber(ARGV[3]), ARGV[4])
             redis.call('PEXPIRE', KEYS[3], ARGV[3])
 
             local acquired = redis.call('SET', KEYS[2], ARGV[5], 'NX', 'PX', ARGV[6])
