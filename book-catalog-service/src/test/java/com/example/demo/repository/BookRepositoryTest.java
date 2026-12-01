@@ -27,7 +27,7 @@ class BookRepositoryTest {
         repository.save(book("9780132350884", "Practical Guide to 100X Coverage"));
 
         Page<Book> result = repository.searchActive(
-                "100!%", null, PageRequest.of(0, 20));
+                "100!%", null, null, PageRequest.of(0, 20));
 
         assertEquals(1, result.getTotalElements());
         assertEquals("Practical Guide to 100% Coverage", result.getContent().get(0).getTitle());
