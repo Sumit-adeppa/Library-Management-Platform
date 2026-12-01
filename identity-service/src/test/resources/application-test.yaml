@@ -25,6 +25,8 @@ eureka:
     fetch-registry: false
 
 app:
+  security:
+    gateway-api-key: test-gateway-api-key-that-is-at-least-32-characters
   jwt:
     issuer: http://localhost:8081
     audience: library-management-api
