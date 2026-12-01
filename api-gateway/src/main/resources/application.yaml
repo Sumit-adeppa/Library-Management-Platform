@@ -85,6 +85,7 @@ eureka:
     prefer-ip-address: true
 
 app:
+  environment: ${APP_ENV:development}
   security:
     gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
   edge-rate-limit:
