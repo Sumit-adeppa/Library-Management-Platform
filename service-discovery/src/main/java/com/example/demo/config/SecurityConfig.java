@@ -29,6 +29,10 @@ public class SecurityConfig {
     UserDetailsService discoveryUserDetailsService(
             @Value("${app.discovery.username}") String username,
             @Value("${app.discovery.password}") String password,
+            @Value("${app.environment:development}") String environment,
+            @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
+            @Value("${server.ssl.key-store:}") String keyStore,
+            @Value("${eureka.client.service-url.defaultZone:http://localhost:8761/eureka/}") String registryUrl,
             PasswordEncoder discoveryPasswordEncoder) {
         if (username == null || username.isBlank()
                 || password == null
@@ -37,6 +41,13 @@ public class SecurityConfig {
                 || "CHANGE_ME".equals(password)) {
             throw new IllegalStateException(
                     "EUREKA_USERNAME and EUREKA_PASSWORD must be configured; use a random password of at least 32 characters.");
+        }
+
+        if ("production".equalsIgnoreCase(environment)
+                && (!tlsEnabled || keyStore == null || keyStore.isBlank()
+                || registryUrl == null || !registryUrl.startsWith("https://"))) {
+            throw new IllegalStateException(
+                    "Production Eureka requires TLS, a configured key store, and an HTTPS registry URL.");
         }
 
         return new InMemoryUserDetailsManager(
