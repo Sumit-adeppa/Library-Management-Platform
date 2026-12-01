@@ -19,44 +19,79 @@ public class ProductionTransportSecurityValidator {
             @Value("${app.jwt.refresh-cookie-secure:false}") boolean refreshCookieSecure,
             @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode,
             @Value("${spring.flyway.url:}") String flywayUrl,
-            @Value("${spring.flyway.jdbc-properties.sslmode:}") String flywaySslMode) {
+            @Value("${spring.flyway.jdbc-properties.sslmode:}") String flywaySslMode,
+            @Value("${spring.datasource.hikari.data-source-properties.sslfactory:}") String hikariSslFactory,
+            @Value("${spring.datasource.hikari.data-source-properties.sslfactoryarg:}") String hikariSslFactoryArg,
+            @Value("${spring.datasource.hikari.data-source-properties.sslhostnameverifier:}") String hikariSslHostnameVerifier,
+            @Value("${spring.flyway.jdbc-properties.sslfactory:}") String flywaySslFactory,
+            @Value("${spring.flyway.jdbc-properties.sslfactoryarg:}") String flywaySslFactoryArg,
+            @Value("${spring.flyway.jdbc-properties.sslhostnameverifier:}") String flywaySslHostnameVerifier) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled || !redisTlsEnabled
                 || redisPassword == null || redisPassword.isBlank()
                 || !usesPostgresVerifyFull(datasourceUrl)
-                || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
-                || (flywayUrl != null && !flywayUrl.isBlank() && !usesPostgresVerifyFull(flywayUrl))
-                || (flywaySslMode != null && !flywaySslMode.isBlank() && !"verify-full".equalsIgnoreCase(flywaySslMode.trim()))
+                || (isConfigured(hikariSslMode) && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
+                || hasCustomSslOverrides(hikariSslFactory, hikariSslFactoryArg, hikariSslHostnameVerifier)
+                || (isConfigured(flywayUrl) && !usesPostgresVerifyFull(flywayUrl))
+                || (isConfigured(flywaySslMode) && !"verify-full".equalsIgnoreCase(flywaySslMode.trim()))
+                || hasCustomSslOverrides(flywaySslFactory, flywaySslFactoryArg, flywaySslHostnameVerifier)
                 || !refreshCookieSecure)) {
             throw new IllegalStateException(
-                    "Production Identity Service requires HTTPS Eureka, secure-only service TLS, authenticated TLS Redis, PostgreSQL sslmode=verify-full, and Secure refresh cookies.");
+                    "Production Identity Service requires HTTPS Eureka, secure-only service TLS, authenticated TLS Redis, PostgreSQL verify-full without custom SSL factories/hostname verifiers, and Secure refresh cookies.");
         }
     }
 
     static boolean usesPostgresVerifyFull(String jdbcUrl) {
-        if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) return false;
+        if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) {
+            return false;
+        }
         int queryStart = jdbcUrl.indexOf('?');
-        if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) return false;
+        if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) {
+            return false;
+        }
+
         int sslModeCount = 0;
         String effectiveSslMode = null;
         try {
             for (String parameter : jdbcUrl.substring(queryStart + 1).split("&", -1)) {
                 int separator = parameter.indexOf('=');
-                if (separator < 0) continue;
-                String key = java.net.URLDecoder.decode(parameter.substring(0, separator), java.nio.charset.StandardCharsets.UTF_8);
-                if ("sslmode".equalsIgnoreCase(key)) {
+                String rawKey = separator < 0 ? parameter : parameter.substring(0, separator);
+                String key = java.net.URLDecoder.decode(rawKey, java.nio.charset.StandardCharsets.UTF_8)
+                        .toLowerCase(java.util.Locale.ROOT);
+                String value = separator < 0 ? "" : java.net.URLDecoder.decode(
+                        parameter.substring(separator + 1), java.nio.charset.StandardCharsets.UTF_8);
+
+                // pgJDBC allows a custom factory or hostname verifier to replace
+                // normal certificate/hostname validation, even with verify-full.
+                if ("sslfactory".equals(key)
+                        || "sslfactoryarg".equals(key)
+                        || "sslhostnameverifier".equals(key)) {
+                    return false;
+                }
+                if ("sslmode".equals(key)) {
                     sslModeCount++;
-                    effectiveSslMode = java.net.URLDecoder.decode(parameter.substring(separator + 1), java.nio.charset.StandardCharsets.UTF_8);
+                    effectiveSslMode = value;
                 }
             }
         } catch (IllegalArgumentException invalidEncoding) {
             return false;
         }
+
         // Reject duplicate query keys because pgJDBC applies them in sequence.
         return sslModeCount == 1 && "verify-full".equalsIgnoreCase(effectiveSslMode);
     }
+
+    private static boolean hasCustomSslOverrides(
+            String sslFactory, String sslFactoryArg, String sslHostnameVerifier) {
+        return isConfigured(sslFactory) || isConfigured(sslFactoryArg) || isConfigured(sslHostnameVerifier);
+    }
+
+    private static boolean isConfigured(String value) {
+        return value != null && !value.isBlank();
+    }
+
     private boolean isHttps(String value) {
         return value != null && value.regionMatches(true, 0, "https://", 0, 8);
     }
