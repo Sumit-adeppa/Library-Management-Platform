@@ -30,7 +30,7 @@ class BookRepositoryTest {
                 "100!%", null, PageRequest.of(0, 20));
 
         assertEquals(1, result.getTotalElements());
-        assertEquals("Practical Guide to 100% Coverage", result.getContent().getFirst().getTitle());
+        assertEquals("Practical Guide to 100% Coverage", result.getContent().get(0).getTitle());
     }
 
     private Book book(String isbn, String title) {
