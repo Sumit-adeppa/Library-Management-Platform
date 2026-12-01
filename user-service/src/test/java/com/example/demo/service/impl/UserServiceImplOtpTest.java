@@ -14,6 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
+import org.springframework.data.domain.PageImpl;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -70,6 +72,20 @@ class UserServiceImplOtpTest {
         assertEquals(400, exception.getStatusCode().value());
         verify(otps).delete(otp);
         verify(passwords, never()).matches(anyString(), anyString());
+    }
+
+    @Test
+    void cleanupDeletesAbandonedUnverifiedAccountsInABoundedBatch() {
+        User stale = new User("stale", "stale@example.com", "encoded", Role.MEMBER);
+        stale.setEnabled(false);
+        when(users.findStaleUnverifiedForCleanup(any(), any()))
+                .thenReturn(new PageImpl<>(List.of(stale)));
+
+        service.cleanupExpiredOtps();
+
+        verify(otps).deleteExpired(any());
+        verify(otps).deleteByEmailIn(List.of("stale@example.com"));
+        verify(users).deleteAll(List.of(stale));
     }
 
     @Test
