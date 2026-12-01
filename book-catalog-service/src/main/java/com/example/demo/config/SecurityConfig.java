@@ -15,6 +15,8 @@ import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,14 @@ import java.util.Base64;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    static boolean hasBearerAuthorization(jakarta.servlet.http.HttpServletRequest request) {
+        String authorization = request.getHeader("Authorization");
+        return authorization != null
+                && authorization.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())
+                && !authorization.substring(BEARER_PREFIX.length()).isBlank();
+    }
     @Bean
     JwtDecoder jwtDecoder(
             ResourceLoader resourceLoader,
@@ -82,7 +92,17 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http, JwtAuthenticationConverter converter) throws Exception {
-        http.csrf(AbstractHttpConfigurer::disable)
+        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setHeaderName("X-CSRF-TOKEN");
+        CsrfTokenRequestAttributeHandler csrfTokenRequestHandler = new CsrfTokenRequestAttributeHandler();
+
+        http.csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository)
+                        .csrfTokenRequestHandler(csrfTokenRequestHandler)
+                        // Bearer tokens are supplied explicitly in the Authorization header,
+                        // so browsers do not attach them automatically across sites.
+                        // All non-Bearer unsafe requests retain Spring CSRF enforcement.
+                        .ignoringRequestMatchers(SecurityConfig::hasBearerAuthorization))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
