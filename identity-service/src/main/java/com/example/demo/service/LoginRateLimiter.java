@@ -89,12 +89,14 @@ public class LoginRateLimiter {
         }
     }
 
+    /**
+     * Counters are shared by a bounded bucket of identifiers. Deleting a
+     * bucket after one successful login could erase failures recorded for
+     * another identifier mapped to the same bucket. Let the fixed-window TTL
+     * expire the counter instead.
+     */
     public void recordSuccess(String key) {
-        try {
-            redis.delete(key);
-        } catch (DataAccessException exception) {
-            throw redisUnavailable(exception);
-        }
+        // Intentionally left empty.
     }
 
     private ResponseStatusException tooManyAttempts() {
