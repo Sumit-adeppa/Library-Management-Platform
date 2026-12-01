@@ -27,7 +27,7 @@ class PublicEndpointRateLimitFilterTest {
     @Test
     void doesNotThrottleReadRequestsOrUnlistedPaths() {
         PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(
-                null, "test", 60_000, 120, 10, 30, 5, 10, 3);
+                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3);
 
         assertNull(filter.policyFor("GET", "/api/users/me"));
         assertNull(filter.policyFor("POST", "/api/users/not-a-public-endpoint"));
