@@ -35,7 +35,7 @@ public class SecurityConfig {
         return createClientNetworkMatcher(allowedClientCidrs);
     }
 
-    static RequestMatcher createClientNetworkMatcher(String configuredCidrs) {
+    public static RequestMatcher createClientNetworkMatcher(String configuredCidrs) {
         if (configuredCidrs == null || configuredCidrs.isBlank()) {
             return request -> true; // Local development only; production startup rejects an empty list.
         }
