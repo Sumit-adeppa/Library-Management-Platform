@@ -20,7 +20,7 @@ class ProductionTransportSecurityValidatorTest {
     void rejectsProductionWithoutTlsOrRedisProtection() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", "http://eureka.internal/eureka/", false, "", false,
-                true, false, "", DB, true));
+                true, false, "", DB, true, ""));
     }
 
     @Test

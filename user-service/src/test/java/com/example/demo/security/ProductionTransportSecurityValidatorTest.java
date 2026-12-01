@@ -31,7 +31,7 @@ class ProductionTransportSecurityValidatorTest {
     void rejectsProductionWithoutVerifiedSmtpStartTlsAndTimeouts() {
         assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
                 "production", HTTPS_EUREKA, true, KEYSTORE, true, false,
-                DATABASE, true, false, false, 0, 0, 0));
+                DATABASE, true, false, false, 0, 0, 0, ""));
     }
 
     @Test
@@ -45,7 +45,7 @@ class ProductionTransportSecurityValidatorTest {
     void acceptsProductionOnlyWithVerifiedDatabaseAndSmtpTransport() {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
                 "production", HTTPS_EUREKA, true, KEYSTORE, true, false,
-                DATABASE, true, true, true, 5000, 10000, 10000));
+                DATABASE, true, true, true, 5000, 10000, 10000, ""));
     }
 
     @Test
