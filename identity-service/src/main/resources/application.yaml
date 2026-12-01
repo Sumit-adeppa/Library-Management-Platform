@@ -11,6 +11,8 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       connect-timeout: 2s
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
   datasource:
     url: ${IDENTITY_DB_URL}
     username: ${DB_USERNAME}
@@ -55,8 +57,11 @@ app:
     refresh-cookie-path: ${JWT_REFRESH_COOKIE_PATH}
     refresh-cookie-secure: ${JWT_REFRESH_COOKIE_SECURE}
     refresh-cookie-same-site: ${JWT_REFRESH_COOKIE_SAME_SITE}
+  environment: ${APP_ENV:development}
   security:
     internal-api-key: ${INTERNAL_SERVICE_API_KEY}
+    gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
+    require-user-service-https: ${REQUIRE_USER_SERVICE_HTTPS:false}
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
     user-service-base-url: ${USER_SERVICE_BASE_URL:http://user-service}
   login-rate-limit:
