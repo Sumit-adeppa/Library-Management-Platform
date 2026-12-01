@@ -35,6 +35,7 @@ app:
   discovery:
     username: ${EUREKA_USERNAME}
     password: ${EUREKA_PASSWORD}
+    allowed-client-cidrs: ${EUREKA_ALLOWED_CLIENT_CIDRS:}
 
 management:
   endpoints:

@@ -59,7 +59,7 @@ The code controls above do not replace infrastructure security. Before exposing 
 - Keep Identity Service, User Service, Book Catalog Service, Eureka, Redis, and all service-owned PostgreSQL databases on private networks.
 - Firewall service ports so clients cannot bypass the Gateway; backend services also require the Gateway credential on public API paths, but this shared-key check does not replace network isolation.
 - Allow only the API Gateway to reach public Identity/User API paths. Identity-to-User internal authentication endpoints remain separately protected by `X-Internal-Api-Key`.
-- Restrict access to the Eureka dashboard and registry endpoints to service-network clients.
+- Restrict access to the Eureka dashboard and registry endpoints to service-network clients. In production, configure the required `EUREKA_ALLOWED_CLIENT_CIDRS` value; Eureka rejects registry requests from addresses outside that CIDR allowlist even when HTTP Basic credentials are supplied.
 - Use TLS or service-mesh mTLS from the Gateway to Eureka-registered Identity/User service instances; secure Eureka instance metadata makes the load balancer select the HTTPS service port when enabled.
 
 ### Reverse proxies and client addresses

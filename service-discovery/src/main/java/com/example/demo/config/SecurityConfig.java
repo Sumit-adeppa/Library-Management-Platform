@@ -14,15 +14,42 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.IpAddressMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfig {
-
     private static final int MIN_PASSWORD_LENGTH = 32;
 
     @Bean
     PasswordEncoder discoveryPasswordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    RequestMatcher discoveryClientAllowlist(
+            @Value("${app.discovery.allowed-client-cidrs:}") String allowedClientCidrs) {
+        return createClientNetworkMatcher(allowedClientCidrs);
+    }
+
+    static RequestMatcher createClientNetworkMatcher(String configuredCidrs) {
+        if (configuredCidrs == null || configuredCidrs.isBlank()) {
+            return request -> true; // Local development only; production startup rejects an empty list.
+        }
+        List<IpAddressMatcher> matchers = new ArrayList<>();
+        for (String value : configuredCidrs.split(",")) {
+            String cidr = value.trim();
+            if (!cidr.isEmpty()) {
+                matchers.add(new IpAddressMatcher(cidr));
+            }
+        }
+        if (matchers.isEmpty()) {
+            throw new IllegalArgumentException("EUREKA_ALLOWED_CLIENT_CIDRS must contain at least one CIDR.");
+        }
+        return request -> matchers.stream().anyMatch(matcher -> matcher.matches(request));
     }
 
     @Bean
@@ -33,6 +60,7 @@ public class SecurityConfig {
             @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.client.service-url.defaultZone:http://localhost:8761/eureka/}") String registryUrl,
+            @Value("${app.discovery.allowed-client-cidrs:}") String allowedClientCidrs,
             PasswordEncoder discoveryPasswordEncoder) {
         if (username == null || username.isBlank()
                 || password == null
@@ -43,11 +71,17 @@ public class SecurityConfig {
                     "EUREKA_USERNAME and EUREKA_PASSWORD must be configured; use a random password of at least 32 characters.");
         }
 
-        if ("production".equalsIgnoreCase(environment)
-                && (!tlsEnabled || keyStore == null || keyStore.isBlank()
-                || registryUrl == null || !registryUrl.startsWith("https://"))) {
-            throw new IllegalStateException(
-                    "Production Eureka requires TLS, a configured key store, and an HTTPS registry URL.");
+        if ("production".equalsIgnoreCase(environment)) {
+            if (!tlsEnabled || keyStore == null || keyStore.isBlank()
+                    || registryUrl == null || !registryUrl.startsWith("https://")) {
+                throw new IllegalStateException(
+                        "Production Eureka requires TLS, a configured key store, and an HTTPS registry URL.");
+            }
+            if (allowedClientCidrs == null || allowedClientCidrs.isBlank()) {
+                throw new IllegalStateException(
+                        "EUREKA_ALLOWED_CLIENT_CIDRS must restrict registry access to private service-network clients in production.");
+            }
+            createClientNetworkMatcher(allowedClientCidrs); // Validate CIDR syntax at startup.
         }
 
         return new InMemoryUserDetailsManager(
@@ -58,18 +92,25 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain discoverySecurityFilterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/eureka/**"))
+    SecurityFilterChain discoverySecurityFilterChain(
+            HttpSecurity http,
+            RequestMatcher discoveryClientAllowlist,
+            @Value("${app.environment:development}") String environment) throws Exception {
+        http.csrf(csrf -> csrf.ignoringRequestMatchers("/eureka/**"))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(Customizer.withDefaults())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .anyRequest().authenticated());
-
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
+                    if ("production".equalsIgnoreCase(environment)) {
+                        auth.requestMatchers(discoveryClientAllowlist).authenticated();
+                        auth.anyRequest().denyAll();
+                    } else {
+                        auth.anyRequest().authenticated();
+                    }
+                });
         return http.build();
     }
 }
