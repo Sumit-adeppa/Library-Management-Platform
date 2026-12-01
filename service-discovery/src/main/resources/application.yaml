@@ -31,6 +31,7 @@ eureka:
     renewal-percent-threshold: ${EUREKA_RENEWAL_PERCENT_THRESHOLD:0.85}
 
 app:
+  environment: ${APP_ENV:development}
   discovery:
     username: ${EUREKA_USERNAME}
     password: ${EUREKA_PASSWORD}
