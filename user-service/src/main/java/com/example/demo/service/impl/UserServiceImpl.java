@@ -216,10 +216,9 @@ public class UserServiceImpl implements UserService {
 	@Transactional
 	public void cleanupExpiredOtps() {
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-		otpRepository.deleteExpired(now);
 
-		// Lock and remove at most one bounded batch per run. Verification uses
-		// the same account row lock, preventing cleanup from racing activation.
+		// Match verifyEmail's lock order: acquire account-row locks first, then
+		// touch associated OTP rows. This avoids user/OTP lock-order deadlocks.
 		Page<User> staleUsers = userRepository.findStaleUnverifiedForCleanup(
 				now.minusDays(unverifiedAccountRetentionDays),
 				PageRequest.of(0, unverifiedAccountCleanupBatchSize, Sort.by("createdAt").ascending()));
@@ -228,6 +227,9 @@ public class UserServiceImpl implements UserService {
 			otpRepository.deleteByEmailIn(staleEmails);
 			userRepository.deleteAll(staleUsers.getContent());
 		}
+
+		// Delete other expired OTP rows only after the stale-account lock phase.
+		otpRepository.deleteExpired(now);
 	}
 
 	private void issueVerificationCode(String email) {
