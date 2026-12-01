@@ -16,8 +16,21 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and test (Java 17)
+    name: Maven CI
     runs-on: ubuntu-latest
+    env:
+      REDIS_TEST_HOST: 127.0.0.1
+      REDIS_TEST_PORT: 6379
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

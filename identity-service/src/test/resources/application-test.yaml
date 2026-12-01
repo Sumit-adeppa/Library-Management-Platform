@@ -46,8 +46,9 @@ app:
   login-rate-limit:
     max-failures: 5
     window-ms: 900000
-    max-tracked-keys: 20000
-    cleanup-delay-ms: 3600000
+    key-prefix: library:identity:login-failures:test
+    max-tracked-accounts: 20000
+    reservation-ttl-ms: 120000
 
 management:
   endpoints:

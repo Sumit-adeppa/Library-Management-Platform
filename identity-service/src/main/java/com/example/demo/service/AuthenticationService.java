@@ -30,20 +30,23 @@ public class AuthenticationService {
         this.rateLimiter = rateLimiter;
     }
 
-    public AuthenticatedSession login(LoginRequest request, String clientAddress) {
-        String key = rateLimiter.keyFor(request.identifier(), clientAddress);
-        rateLimiter.assertAllowed(key);
+    public AuthenticatedSession login(LoginRequest request) {
+        LoginRateLimiter.Reservation reservation = rateLimiter.reserve(request.identifier());
         Optional<CredentialPrincipalResponse> principal;
         try {
             principal = credentials.verifyCredentials(request.identifier(), request.password());
         } catch (RestClientException exception) {
+            rateLimiter.complete(reservation, LoginRateLimiter.Outcome.ABANDON);
             throw unavailable();
         }
+
         if (principal.isEmpty()) {
-            rateLimiter.recordFailure(key);
+            rateLimiter.complete(reservation, LoginRateLimiter.Outcome.FAILURE);
             throw invalidCredentials();
         }
-        rateLimiter.recordSuccess(key);
+
+        // Only a matching, unexpired reservation can finalize the login result.
+        rateLimiter.complete(reservation, LoginRateLimiter.Outcome.SUCCESS);
         RefreshTokenGrant refresh = sessions.create(principal.get().userId());
         return new AuthenticatedSession(jwtTokens.issue(principal.get()), refresh.rawToken());
     }

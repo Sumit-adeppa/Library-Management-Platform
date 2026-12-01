@@ -5,6 +5,12 @@ spring:
       - "optional:file:../.env[.properties]"
   application:
     name: identity-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
   datasource:
     url: ${IDENTITY_DB_URL}
     username: ${DB_USERNAME}
@@ -22,10 +28,8 @@ spring:
   flyway:
     enabled: true
     locations: classpath:migration
-
 server:
   port: ${IDENTITY_SERVICE_PORT}
-
 eureka:
   client:
     service-url:
@@ -37,7 +41,6 @@ eureka:
     registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
-
 app:
   jwt:
     issuer: ${JWT_ISSUER}
@@ -56,11 +59,11 @@ app:
     internal-api-key: ${INTERNAL_SERVICE_API_KEY}
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
   login-rate-limit:
-    max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES}
-    window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS}
-    max-tracked-keys: ${LOGIN_RATE_LIMIT_MAX_TRACKED_KEYS}
-    cleanup-delay-ms: ${LOGIN_RATE_LIMIT_CLEANUP_DELAY_MS}
-
+    max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES:5}
+    window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS:900000}
+    key-prefix: ${LOGIN_RATE_LIMIT_REDIS_KEY_PREFIX:library:identity:login-failures}
+    max-tracked-accounts: ${LOGIN_RATE_LIMIT_MAX_TRACKED_ACCOUNTS:20000}
+    reservation-ttl-ms: ${LOGIN_RATE_LIMIT_RESERVATION_TTL_MS:120000}
 management:
   endpoints:
     web:

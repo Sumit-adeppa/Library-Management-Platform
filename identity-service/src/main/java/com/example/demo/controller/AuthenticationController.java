@@ -58,7 +58,7 @@ public class AuthenticationController {
     public ResponseEntity<AccessTokenResponse> login(
             @Valid @RequestBody LoginRequest body, HttpServletRequest request) {
         requireAllowedOriginIfPresent(request);
-        AuthenticatedSession session = authenticationService.login(body, request.getRemoteAddr());
+        AuthenticatedSession session = authenticationService.login(body);
         return tokenResponse(session);
     }
 

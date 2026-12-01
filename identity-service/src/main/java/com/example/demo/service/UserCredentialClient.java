@@ -5,11 +5,13 @@ import com.example.demo.dto.CredentialVerificationRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -23,7 +25,12 @@ public class UserCredentialClient {
                 || internalApiKey.startsWith("replace_with_")) {
             throw new IllegalStateException("INTERNAL_SERVICE_API_KEY must be a non-placeholder value of at least 32 characters.");
         }
-        this.restClient = builder.baseUrl("http://user-service")
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(3));
+        requestFactory.setReadTimeout(Duration.ofSeconds(10));
+
+        this.restClient = builder.requestFactory(requestFactory)
+                .baseUrl("http://user-service")
                 .defaultHeader("X-Internal-Api-Key", internalApiKey).build();
     }
 
