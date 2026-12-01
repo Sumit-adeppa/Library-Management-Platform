@@ -73,6 +73,8 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
     private final int resendLimit;
     private final int catalogReadLimit;
     private final int catalogWriteLimit;
+    private final int profileReadLimit;
+    private final int logoutLimit;
 
     public PublicEndpointRateLimitFilter(
             ReactiveStringRedisTemplate redis,
@@ -87,11 +89,14 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
             @Value("${app.edge-rate-limit.verification-per-client-limit:10}") int verificationLimit,
             @Value("${app.edge-rate-limit.resend-per-client-limit:3}") int resendLimit,
             @Value("${app.edge-rate-limit.catalog-read-per-client-limit:60}") int catalogReadLimit,
-            @Value("${app.edge-rate-limit.catalog-write-per-client-limit:20}") int catalogWriteLimit) {
+            @Value("${app.edge-rate-limit.catalog-write-per-client-limit:20}") int catalogWriteLimit,
+            @Value("${app.edge-rate-limit.profile-read-per-client-limit:120}") int profileReadLimit,
+            @Value("${app.edge-rate-limit.logout-per-client-limit:20}") int logoutLimit) {
         if (keyPrefix == null || keyPrefix.isBlank() || windowMillis < 1
                 || globalLimit < 1 || aggregateLimit < 1 || loginLimit < 1
                 || refreshLimit < 1 || registrationLimit < 1 || verificationLimit < 1
-                || resendLimit < 1 || catalogReadLimit < 1 || catalogWriteLimit < 1) {
+                || resendLimit < 1 || catalogReadLimit < 1 || catalogWriteLimit < 1
+                || profileReadLimit < 1 || logoutLimit < 1) {
             throw new IllegalArgumentException("Edge rate-limit configuration must be positive and non-blank.");
         }
         this.redis = redis;
@@ -107,6 +112,8 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
         this.resendLimit = resendLimit;
         this.catalogReadLimit = catalogReadLimit;
         this.catalogWriteLimit = catalogWriteLimit;
+        this.profileReadLimit = profileReadLimit;
+        this.logoutLimit = logoutLimit;
     }
 
     @Override
@@ -178,6 +185,9 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
                 && ("/api/books".equals(path) || path.startsWith("/api/books/"))) {
             return new RateLimitPolicy("catalog-read", catalogReadLimit);
         }
+        if ("GET".equalsIgnoreCase(method) && "/api/users/me".equals(path)) {
+            return new RateLimitPolicy("profile-read", profileReadLimit);
+        }
 
         boolean catalogWriteMethod = "POST".equalsIgnoreCase(method)
                 || "PUT".equalsIgnoreCase(method)
@@ -193,6 +203,7 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
         }
         return switch (path) {
             case "/api/identity/login" -> new RateLimitPolicy("login", loginLimit);
+            case "/api/identity/logout" -> new RateLimitPolicy("logout", logoutLimit);
             case "/api/identity/refresh" -> new RateLimitPolicy("refresh", refreshLimit);
             case "/api/users/register" -> new RateLimitPolicy("registration", registrationLimit);
             case "/api/users/verify" -> new RateLimitPolicy("verification", verificationLimit);
