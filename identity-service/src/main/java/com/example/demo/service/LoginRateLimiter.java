@@ -28,6 +28,19 @@ import java.util.UUID;
 @Component
 public class LoginRateLimiter {
     private static final long ACCOUNT_TRACKING_MULTIPLIER = 2L;
+    private static final int UNKNOWN_IDENTIFIER_BUCKETS = 4096;
+
+    private static final RedisScript<Long> RESERVE_UNKNOWN_SCRIPT = new DefaultRedisScript<>("""
+            local failures = redis.call('GET', KEYS[1])
+            if failures and tonumber(failures) >= tonumber(ARGV[1]) then
+                return 0
+            end
+            local acquired = redis.call('SET', KEYS[2], ARGV[2], 'NX', 'PX', ARGV[3])
+            if not acquired then
+                return -1
+            end
+            return 1
+            """, Long.class);
 
     private static final RedisScript<Long> RESERVE_SCRIPT = new DefaultRedisScript<>("""
             local failures = redis.call('GET', KEYS[1])
@@ -102,8 +115,46 @@ public class LoginRateLimiter {
         this.reservationTtlMillis = reservationTtlMillis;
     }
 
-    public Reservation reserve(String identifier) {
-        String accountHash = hashIdentifier(identifier);
+    public Reservation reserveAccount(String canonicalAccountId) {
+        return reserveScoped("account", canonicalAccountId);
+    }
+
+    /**
+     * Unknown identifiers never allocate one Redis key per supplied value.
+     * They share a fixed set of expiring buckets that is separate from
+     * canonical accounts and therefore cannot fill the tracked-account set.
+     */
+    public Reservation reserveUnknownIdentifier(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new IllegalArgumentException("A non-blank login identity is required.");
+        }
+        String normalizedHash = hashIdentifier("unknown:" + identifier.trim().toLowerCase(Locale.ROOT));
+        long hashPrefix = Long.parseUnsignedLong(normalizedHash.substring(0, 8), 16);
+        int bucket = (int) (hashPrefix % UNKNOWN_IDENTIFIER_BUCKETS);
+        String suffix = ":unknown:bucket:" + bucket;
+        String failureKey = keyPrefix + ":failure" + suffix;
+        String reservationKey = keyPrefix + ":inflight" + suffix;
+        String token = UUID.randomUUID().toString();
+
+        try {
+            Long result = redis.execute(
+                    RESERVE_UNKNOWN_SCRIPT,
+                    List.of(failureKey, reservationKey),
+                    Integer.toString(maxFailures),
+                    token,
+                    Long.toString(reservationTtlMillis));
+            return reservationFromResult(result, failureKey, reservationKey, token);
+        } catch (DataAccessException exception) {
+            throw redisUnavailable(exception);
+        }
+    }
+
+    private Reservation reserveScoped(String namespace, String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            throw new IllegalArgumentException("A non-blank login identity is required.");
+        }
+        String scopedIdentity = namespace + ":" + identifier.trim().toLowerCase(Locale.ROOT);
+        String accountHash = hashIdentifier(scopedIdentity);
         String failureKey = keyPrefix + ":failure:" + accountHash;
         String reservationKey = keyPrefix + ":inflight:" + accountHash;
         String trackedAccountsKey = keyPrefix + ":tracked-accounts";
@@ -120,27 +171,32 @@ public class LoginRateLimiter {
                     token,
                     Long.toString(reservationTtlMillis));
 
-            if (result == null) {
-                throw redisUnavailable(null);
-            }
-            if (result == 0L) {
-                throw tooManyAttempts();
-            }
-            if (result == -1L) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                        "A login attempt for this account is already being processed.");
-            }
-            if (result == -2L) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Login rate limiter is at capacity. Please retry later.");
-            }
-            if (result != 1L) {
-                throw redisUnavailable(null);
-            }
-            return new Reservation(failureKey, reservationKey, token);
+            return reservationFromResult(result, failureKey, reservationKey, token);
         } catch (DataAccessException exception) {
             throw redisUnavailable(exception);
         }
+    }
+
+    private Reservation reservationFromResult(Long result, String failureKey,
+            String reservationKey, String token) {
+        if (result == null) {
+            throw redisUnavailable(null);
+        }
+        if (result == 0L) {
+            throw tooManyAttempts();
+        }
+        if (result == -1L) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "A login attempt for this account is already being processed.");
+        }
+        if (result == -2L) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Login rate limiter is at capacity. Please retry later.");
+        }
+        if (result != 1L) {
+            throw redisUnavailable(null);
+        }
+        return new Reservation(failureKey, reservationKey, token);
     }
 
     public void complete(Reservation reservation, Outcome outcome) {

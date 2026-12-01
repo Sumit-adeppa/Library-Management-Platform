@@ -1,81 +1,95 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Version-update PRs target development so dependency changes enter the
+# validation branch first. Dependabot security-update PRs always target the
+# repository default branch (main); see SECURITY.md and the GitHub documentation.
 version: 2
+
 updates:
-  - package-ecosystem: "maven" # See documentation for possible values
-    directory: "/" # Location of package manifests
-    target-branch: "development"
+  - package-ecosystem: maven
+    directory: /
+    target-branch: development
     schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
     cooldown:
       default-days: 7
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 10
     labels:
-      - "dependencies"
-      - "java"
+      - dependencies
+      - java
 
-  - package-ecosystem: "maven"
-    directory: "/service-discovery"
-    target-branch: "development"
+  - package-ecosystem: maven
+    directory: /service-discovery
+    target-branch: development
     schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
     cooldown:
       default-days: 7
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "service-discovery"
+      - dependencies
+      - service-discovery
 
-  - package-ecosystem: "maven"
-    directory: "/api-gateway"
-    target-branch: "development"
+  - package-ecosystem: maven
+    directory: /api-gateway
+    target-branch: development
     schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
     cooldown:
       default-days: 7
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "api-gateway"
+      - dependencies
+      - api-gateway
 
-  - package-ecosystem: "maven"
-    directory: "/user-service"
-    target-branch: "development"
+  - package-ecosystem: maven
+    directory: /user-service
+    target-branch: development
     schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
     cooldown:
       default-days: 7
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "user-service"
+      - dependencies
+      - user-service
 
-  - package-ecosystem: "maven"
-    directory: "/identity-service"
-    target-branch: "development"
+  - package-ecosystem: maven
+    directory: /identity-service
+    target-branch: development
     schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
     cooldown:
       default-days: 7
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Kolkata"
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "identity-service"
+      - dependencies
+      - identity-service
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: development
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - github-actions

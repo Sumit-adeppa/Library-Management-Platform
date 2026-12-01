@@ -9,6 +9,12 @@ spring:
 
 server:
   port: ${SERVICE_DISCOVERY_PORT:8761}
+  ssl:
+    enabled: ${EUREKA_TLS_ENABLED:false}
+    key-store: ${EUREKA_TLS_KEY_STORE:}
+    key-store-password: ${EUREKA_TLS_KEY_STORE_PASSWORD:}
+    key-store-type: ${EUREKA_TLS_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${EUREKA_TLS_KEY_ALIAS:}
 
 eureka:
   instance:
@@ -23,6 +29,12 @@ eureka:
   server:
     enable-self-preservation: ${EUREKA_ENABLE_SELF_PRESERVATION:true}
     renewal-percent-threshold: ${EUREKA_RENEWAL_PERCENT_THRESHOLD:0.85}
+
+app:
+  environment: ${APP_ENV:development}
+  discovery:
+    username: ${EUREKA_USERNAME}
+    password: ${EUREKA_PASSWORD}
 
 management:
   endpoints:

@@ -5,6 +5,14 @@ spring:
       - "optional:file:../.env[.properties]"
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 2s
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:false}
   cloud:
     gateway:
       server:
@@ -67,7 +75,7 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://discovery-client:replace_with_a_64_character_hex_secret@localhost:8761/eureka/}
     register-with-eureka: true
     fetch-registry: true
     healthcheck:
@@ -75,6 +83,22 @@ eureka:
     registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
+
+app:
+  environment: ${APP_ENV:development}
+  security:
+    gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
+  edge-rate-limit:
+    key-prefix: ${GATEWAY_RATE_LIMIT_KEY_PREFIX:library:gateway:edge-limit}
+    trusted-proxy-cidrs: ${GATEWAY_TRUSTED_PROXY_CIDRS:}
+    aggregate-per-minute-limit: ${GATEWAY_RATE_LIMIT_AGGREGATE_PER_MINUTE:10000}
+    window-ms: ${GATEWAY_RATE_LIMIT_WINDOW_MS:60000}
+    global-per-client-limit: ${GATEWAY_RATE_LIMIT_GLOBAL_PER_CLIENT:120}
+    login-per-client-limit: ${GATEWAY_RATE_LIMIT_LOGIN_PER_CLIENT:10}
+    refresh-per-client-limit: ${GATEWAY_RATE_LIMIT_REFRESH_PER_CLIENT:30}
+    registration-per-client-limit: ${GATEWAY_RATE_LIMIT_REGISTRATION_PER_CLIENT:5}
+    verification-per-client-limit: ${GATEWAY_RATE_LIMIT_VERIFICATION_PER_CLIENT:10}
+    resend-per-client-limit: ${GATEWAY_RATE_LIMIT_RESEND_PER_CLIENT:3}
 
 management:
   endpoints:

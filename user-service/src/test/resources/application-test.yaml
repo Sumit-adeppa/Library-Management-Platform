@@ -34,6 +34,8 @@ eureka:
     fetch-registry: false
 
 app:
+  security:
+    gateway-api-key: test-gateway-api-key-that-is-at-least-32-characters
   cors:
     allowed-origin: http://localhost:5173
 

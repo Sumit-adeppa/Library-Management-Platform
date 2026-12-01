@@ -41,6 +41,7 @@ app:
 
   security:
     internal-api-key: test-internal-api-key-that-is-long-enough
+    gateway-api-key: test-gateway-api-key-that-is-at-least-32-characters
     allowed-origin: http://localhost:5173
 
   login-rate-limit:

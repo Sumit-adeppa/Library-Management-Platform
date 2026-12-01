@@ -40,8 +40,8 @@ class LoginRateLimiterTest {
     void usesIndependentFullDigestKeysForDifferentAccounts() {
         doReturn(1L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
 
-        LoginRateLimiter.Reservation alice = limiter.reserve("Alice@example.com");
-        LoginRateLimiter.Reservation bob = limiter.reserve("bob@example.com");
+        LoginRateLimiter.Reservation alice = limiter.reserveAccount("Alice@example.com");
+        LoginRateLimiter.Reservation bob = limiter.reserveAccount("bob@example.com");
 
         assertNotEquals(alice.failureKey(), bob.failureKey());
         assertNotEquals(alice.reservationKey(), bob.reservationKey());
@@ -52,7 +52,7 @@ class LoginRateLimiterTest {
         doReturn(0L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
 
         ResponseStatusException exception =
-                assertThrows(ResponseStatusException.class, () -> limiter.reserve("member@example.com"));
+                assertThrows(ResponseStatusException.class, () -> limiter.reserveAccount("member@example.com"));
 
         assertEquals(429, exception.getStatusCode().value());
     }
@@ -62,7 +62,7 @@ class LoginRateLimiterTest {
         doReturn(-1L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
 
         ResponseStatusException exception =
-                assertThrows(ResponseStatusException.class, () -> limiter.reserve("member@example.com"));
+                assertThrows(ResponseStatusException.class, () -> limiter.reserveAccount("member@example.com"));
 
         assertEquals(429, exception.getStatusCode().value());
         assertTrue(exception.getReason().contains("already being processed"));
@@ -73,7 +73,7 @@ class LoginRateLimiterTest {
         doReturn(-2L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
 
         ResponseStatusException exception =
-                assertThrows(ResponseStatusException.class, () -> limiter.reserve("new@example.com"));
+                assertThrows(ResponseStatusException.class, () -> limiter.reserveAccount("new@example.com"));
 
         assertEquals(503, exception.getStatusCode().value());
     }
@@ -81,7 +81,7 @@ class LoginRateLimiterTest {
     @Test
     void completesReservationsWithOutcomeUsingAtomicRedisScript() {
         doReturn(1L).when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
-        LoginRateLimiter.Reservation reservation = limiter.reserve("member@example.com");
+        LoginRateLimiter.Reservation reservation = limiter.reserveAccount("member@example.com");
 
         limiter.complete(reservation, LoginRateLimiter.Outcome.FAILURE);
 
@@ -93,7 +93,7 @@ class LoginRateLimiterTest {
     void rejectsAReservationThatExpiredBeforeFinalization() {
         doReturn(1L, 0L).when(redis)
                 .execute(any(RedisScript.class), anyList(), any(Object[].class));
-        LoginRateLimiter.Reservation reservation = limiter.reserve("member@example.com");
+        LoginRateLimiter.Reservation reservation = limiter.reserveAccount("member@example.com");
 
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
                 () -> limiter.complete(reservation, LoginRateLimiter.Outcome.SUCCESS));
@@ -107,7 +107,7 @@ class LoginRateLimiterTest {
                 .when(redis).execute(any(RedisScript.class), anyList(), any(Object[].class));
 
         ResponseStatusException exception =
-                assertThrows(ResponseStatusException.class, () -> limiter.reserve("member@example.com"));
+                assertThrows(ResponseStatusException.class, () -> limiter.reserveAccount("member@example.com"));
 
         assertEquals(503, exception.getStatusCode().value());
     }

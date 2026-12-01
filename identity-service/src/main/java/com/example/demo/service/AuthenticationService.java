@@ -31,7 +31,16 @@ public class AuthenticationService {
     }
 
     public AuthenticatedSession login(LoginRequest request) {
-        LoginRateLimiter.Reservation reservation = rateLimiter.reserve(request.identifier());
+        LoginRateLimiter.Reservation reservation;
+        try {
+            Optional<java.util.UUID> accountId = credentials.resolveLoginAccountId(request.identifier());
+            reservation = accountId
+                    .map(id -> rateLimiter.reserveAccount(id.toString()))
+                    .orElseGet(() -> rateLimiter.reserveUnknownIdentifier(request.identifier()));
+        } catch (RestClientException exception) {
+            throw unavailable();
+        }
+
         Optional<CredentialPrincipalResponse> principal;
         try {
             principal = credentials.verifyCredentials(request.identifier(), request.password());

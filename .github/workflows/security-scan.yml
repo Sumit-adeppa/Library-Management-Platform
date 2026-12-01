@@ -72,7 +72,9 @@ jobs:
         uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
         with:
           languages: java-kotlin
-          build-mode: autobuild
+          build-mode: manual
+      - name: Build for CodeQL
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
       - name: Analyze
         uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
         with:

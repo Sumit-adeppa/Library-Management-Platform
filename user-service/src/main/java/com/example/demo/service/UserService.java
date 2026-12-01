@@ -11,6 +11,7 @@ public interface UserService {
     void register(User user);
     void verifyEmail(String email, String otp);
     void resendVerification(String email);
+    Optional<UUID> resolveLoginAccountId(String identifier);
     Optional<CredentialPrincipalResponse> verifyCredentials(String identifier, String password);
     Optional<CredentialPrincipalResponse> findPrincipal(UUID userId);
     Optional<UserProfileResponse> getProfile(UUID userId);
