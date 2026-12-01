@@ -40,6 +40,12 @@ spring:
 
 server:
   port: ${USER_SERVICE_PORT}
+  ssl:
+    enabled: ${USER_TLS_ENABLED:false}
+    key-store: ${USER_TLS_KEY_STORE:}
+    key-store-password: ${USER_TLS_KEY_STORE_PASSWORD:}
+    key-store-type: ${USER_TLS_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${USER_TLS_KEY_ALIAS:}
 
 eureka:
   client:
@@ -52,6 +58,9 @@ eureka:
     registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
+    secure-port-enabled: ${USER_TLS_ENABLED:false}
+    secure-port: ${USER_SERVICE_PORT}
+    non-secure-port-enabled: ${USER_NON_SECURE_PORT_ENABLED:true}
 
 app:
   environment: ${APP_ENV:development}
