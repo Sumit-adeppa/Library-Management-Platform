@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.List;
-import org.springframework.data.domain.PageImpl;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -80,7 +79,7 @@ class UserServiceImplOtpTest {
         User stale = new User("stale", "stale@example.com", "encoded", Role.MEMBER);
         stale.setEnabled(false);
         when(users.findStaleUnverifiedForCleanup(any(), any()))
-                .thenReturn(new PageImpl<>(List.of(stale)));
+                .thenReturn(List.of(stale));
 
         service.cleanupExpiredOtps();
 

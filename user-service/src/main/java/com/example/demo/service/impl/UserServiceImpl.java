@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.mail.SimpleMailMessage;
@@ -219,13 +218,13 @@ public class UserServiceImpl implements UserService {
 
 		// Match verifyEmail's lock order: acquire account-row locks first, then
 		// touch associated OTP rows. This avoids user/OTP lock-order deadlocks.
-		Page<User> staleUsers = userRepository.findStaleUnverifiedForCleanup(
+		List<User> staleUsers = userRepository.findStaleUnverifiedForCleanup(
 				now.minusDays(unverifiedAccountRetentionDays),
 				PageRequest.of(0, unverifiedAccountCleanupBatchSize, Sort.by("createdAt").ascending()));
 		if (!staleUsers.isEmpty()) {
-			List<String> staleEmails = staleUsers.getContent().stream().map(User::getEmail).toList();
+			List<String> staleEmails = staleUsers.stream().map(User::getEmail).toList();
 			otpRepository.deleteByEmailIn(staleEmails);
-			userRepository.deleteAll(staleUsers.getContent());
+			userRepository.deleteAll(staleUsers);
 		}
 
 		// Delete other expired OTP rows only after the stale-account lock phase.
