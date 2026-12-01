@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build and test (Java 17)
+    name: Maven CI
     runs-on: ubuntu-latest
     env:
       REDIS_TEST_HOST: 127.0.0.1
