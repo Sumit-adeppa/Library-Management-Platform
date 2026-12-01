@@ -2,7 +2,8 @@
 useDefault = true
 
 [[allowlists]]
-description = "Allow the exact documented Eureka placeholder from an earlier .env.example revision; do not suppress other values or paths."
+description = "Allow only the exact historical Eureka placeholder assignment in .env.example; all other secret patterns remain enabled."
 condition = "AND"
+regexTarget = "line"
 paths = ['''(^|/)\.env\.example$''']
-regexes = ['''^replace_with_a_64_character_hex_secret$''']
+regexes = ['''^EUREKA_PASSWORD=replace_with_a_64_character_hex_secret$''']
