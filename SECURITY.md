@@ -134,6 +134,8 @@ The canonical-account registry cap bounds registered account keys. Unknown ident
 
 ## Dependency and code scanning
 
+- Keep the PostgreSQL JDBC driver at `42.7.15` or later. Spring Boot `4.0.10` manages `42.7.14`, which is affected by pgJDBC security advisories published on 2026-11-23; the parent POM overrides the managed version to the patched `42.7.15` release.
+
 The repository includes:
 
 - Maven CI with a Redis service for real Redis integration tests.
