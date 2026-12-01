@@ -21,8 +21,8 @@ A Java 17, Spring Boot microservices backend for a library-management applicatio
 flowchart TD
     Client[Browser or API client] -->|HTTPS in production| Gateway[API Gateway :8080]
     Gateway -->|service lookup| Eureka[Eureka :8761]
-    Gateway -->|lb://identity-service| Identity[Identity Service :8081]
-    Gateway -->|lb://user-service| User[User Service :8082]
+    Gateway -->|Gateway key + TLS in production| Identity[Identity Service :8081]
+    Gateway -->|Gateway key + TLS in production| User[User Service :8082]
     Identity -->|account identity and credential verification| User
     Identity --> IdentityDB[(Identity PostgreSQL DB)]
     User --> UserDB[(User PostgreSQL DB)]
@@ -71,25 +71,28 @@ The ports are configurable through `.env`. The PostgreSQL servers are external p
 |---|---|---:|
 | Identity Service | Failed attempts per canonical account | 5 failures / 15 minutes |
 | Identity Service | Concurrent in-flight login checks per account | 1 |
-| Identity Service | Tracked account registry | 20,000 identities |
+| Identity Service | Canonical account registry | 20,000 identities |
+| Identity Service | Unknown login identifiers | Fixed 4,096-bucket namespace, expiring counters |
 | Identity Service | Reservation lifetime | 120 seconds |
 | API Gateway | All protected public endpoints combined, per direct client address | 120 requests / minute |
+| API Gateway | Aggregate budget across all source addresses | 10,000 requests / minute |
 | API Gateway | `POST /api/identity/login`, per direct client address | 10 / minute |
 | API Gateway | `POST /api/identity/refresh`, per direct client address | 30 / minute |
 | API Gateway | `POST /api/users/register`, per direct client address | 5 / minute |
 | API Gateway | `POST /api/users/verify`, per direct client address | 10 / minute |
 | API Gateway | `POST /api/users/resend-verification`, per direct client address | 3 / minute |
 
-Gateway limits use the immediate TCP peer address and deliberately ignore `X-Forwarded-For` and other forwarded headers. See [SECURITY.md](SECURITY.md) before placing the Gateway behind a reverse proxy or load balancer.
+Gateway limits use the immediate TCP peer address by default. If a reverse proxy is used, `X-Forwarded-For` is considered only when the direct peer belongs to `GATEWAY_TRUSTED_PROXY_CIDRS`; the chain is walked from the nearest proxy toward the first untrusted client. Malformed or oversized forwarded chains fall back to the direct peer. Do not list broad or user-controlled networks as trusted proxies. See [SECURITY.md](SECURITY.md) for configuration rules.
 
-Redis failures fail closed for the protected Gateway endpoints and identity login. A full Identity Service tracked-account registry returns HTTP 503 rather than creating unbounded account keys. Throttled requests return HTTP 429 and a `Retry-After` header.
+Redis failures fail closed for protected Gateway endpoints and identity login. A full canonical-account registry returns HTTP 503 rather than creating unbounded keys. Unknown identifiers do not enter that registry; they share 4,096 fixed expiring buckets. The aggregate Gateway budget returns HTTP 503 when the configured system-wide request budget is exhausted. Per-client and per-endpoint throttles return HTTP 429 with a `Retry-After` header.
 
 ### Service security
 
-- User Service validates `X-Internal-Api-Key` on internal authentication endpoints.
-- Eureka requires HTTP Basic authentication; local credentials are supplied through `EUREKA_USERNAME` and `EUREKA_PASSWORD`.
-- The Eureka server can be configured for HTTPS using the `EUREKA_TLS_*` settings.
-- The Identity-to-User service URL is configurable through `USER_SERVICE_BASE_URL`; production can use an HTTPS URL with a certificate trusted by the service JVM.
+- Gateway overwrites any client-supplied `X-Gateway-Internal-Key` and injects its own secret on routed API/JWKS requests. Identity and User services reject public API requests without this credential.
+- User Service separately validates `X-Internal-Api-Key` on internal authentication endpoints.
+- Eureka requires HTTP Basic authentication. Production startup requires an HTTPS registry URL and a configured TLS key store.
+- Identity and User service instances can publish secure ports to Eureka; production startup requires HTTPS keystores and secure Eureka instance metadata.
+- The Identity-to-User service URL is configurable through `USER_SERVICE_BASE_URL`; production requires HTTPS with normal JVM certificate and hostname validation.
 - New registrations are assigned the `MEMBER` role by the User Service. Privileged roles must be granted through a controlled administrative process, not from the public registration request.
 - User profile access is JWT-protected and role-checked.
 
@@ -282,19 +285,21 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out secrets/privat
 openssl pkey -in secrets/private.pem -pubout -out secrets/public.pem
 ```
 
-Generate the internal service API key and Eureka password:
+Generate the internal service API key, Gateway-to-service API key, and Eureka password:
 
 ```bash
 openssl rand -hex 32
 openssl rand -hex 32
 ```
 
-Use one generated value for `INTERNAL_SERVICE_API_KEY`. Use the other for `EUREKA_PASSWORD`, and place that same value in `EUREKA_DEFAULT_ZONE`:
+Use separate generated values for `INTERNAL_SERVICE_API_KEY`, `GATEWAY_INTERNAL_API_KEY`, and `EUREKA_PASSWORD`. Put the Eureka username/password in `EUREKA_DEFAULT_ZONE`:
 
 ```text
 EUREKA_USERNAME=discovery-client
 EUREKA_PASSWORD=<generated 64-character hex secret>
 EUREKA_DEFAULT_ZONE=http://discovery-client:<same 64-character hex secret>@localhost:8761/eureka/
+INTERNAL_SERVICE_API_KEY=<separate generated secret>
+GATEWAY_INTERNAL_API_KEY=<separate generated secret>
 ```
 
 Hex characters are URL-safe and avoid Basic-auth URL escaping issues.
@@ -360,7 +365,13 @@ The complete template is in `.env.example`.
 | `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL credentials |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis connection settings shared by Identity and Gateway |
 | `INTERNAL_SERVICE_API_KEY` | Shared internal API credential for Identity-to-User calls |
-| `USER_SERVICE_BASE_URL` | User service base URL; local default `http://user-service`, production should use trusted HTTPS |
+| `USER_SERVICE_BASE_URL` | User service base URL; local default `http://user-service`, production requires trusted HTTPS |
+| `GATEWAY_INTERNAL_API_KEY` | Secret injected by the Gateway and required by public API endpoints in Identity/User services |
+| `GATEWAY_TRUSTED_PROXY_CIDRS` | Exact numeric CIDRs of trusted reverse proxies directly connecting to the Gateway |
+| `GATEWAY_RATE_LIMIT_AGGREGATE_PER_MINUTE` | Shared aggregate Gateway budget across source addresses |
+| `APP_ENV` | Set to `production` to enforce HTTPS requirements at service startup |
+| `IDENTITY_TLS_*`, `USER_TLS_*` | HTTPS keystore and secure-port settings for service instances |
+| `REDIS_SSL_ENABLED` | Enables TLS to Redis; required in production |
 | `APP_CORS_ALLOWED_ORIGIN` | Exact allowed frontend origin |
 | `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_KEY_ID` | JWT validation and signing metadata |
 | `JWT_PRIVATE_KEY_PATH`, `JWT_PUBLIC_KEY_PATH` | RSA key pair locations |
@@ -371,7 +382,7 @@ The complete template is in `.env.example`.
 | `LOGIN_RATE_LIMIT_*` | Identity per-account rate-limit configuration |
 | `GATEWAY_RATE_LIMIT_*` | Gateway source-address rate-limit configuration |
 
-For production, set `JWT_REFRESH_COOKIE_SECURE=true`, use HTTPS for the public ingress and internal service traffic, configure a real Redis password, and keep database, Redis, Eureka, Identity Service, and User Service ports private.
+For production, set `APP_ENV=production`, `JWT_REFRESH_COOKIE_SECURE=true`, enable Identity/User/Eureka TLS with valid PKCS12 keystores, set `EUREKA_DEFAULT_ZONE` and `USER_SERVICE_BASE_URL` to trusted HTTPS URLs, set `REDIS_SSL_ENABLED=true` with authentication, and keep database, Redis, Eureka, Identity Service, and User Service ports private. Configure exact proxy CIDRs only when the Gateway is behind a trusted proxy. The Gateway credential is an additional application-layer gate, not a replacement for private networking or TLS.
 
 ## Build and test
 
