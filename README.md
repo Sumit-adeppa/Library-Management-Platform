@@ -410,7 +410,7 @@ The workflows in `.github/workflows` provide:
 
 The required status-check names are `Maven CI`, `Semgrep`, `Gitleaks`, and `CodeQL Java analysis`.
 
-`.github/dependabot.yml` configures weekly version-update pull requests for the Maven modules and GitHub Actions, targeting `development`. GitHub creates Dependabot security-update pull requests against the repository default branch (`main`) when security updates are enabled. See the [Dependabot target-branch documentation](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#targeting-pull-requests-against-a-non-default-branch).
+After the corrected `.github/dependabot.yml` is merged into the repository default branch (`main`), it configures weekly version-update pull requests for the Maven modules and GitHub Actions, targeting `development`. A copy on `development` alone does not activate the new configuration because Dependabot reads the file from the default branch. GitHub creates Dependabot security-update pull requests against the default branch (`main`) when security updates are enabled. See the [Dependabot target-branch documentation](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#targeting-pull-requests-against-a-non-default-branch).
 
 ## Branch workflow
 
