@@ -60,24 +60,24 @@ class LoginRateLimiterRedisIntegrationTest {
 
     @Test
     void differentAccountsNeverShareFailureCounters() {
-        LoginRateLimiter.Reservation first = limiter.reserve("alice@example.com");
+        LoginRateLimiter.Reservation first = limiter.reserveAccount("alice@example.com");
         limiter.complete(first, LoginRateLimiter.Outcome.FAILURE);
-        first = limiter.reserve("alice@example.com");
+        first = limiter.reserveAccount("alice@example.com");
         limiter.complete(first, LoginRateLimiter.Outcome.FAILURE);
 
         ResponseStatusException blocked = assertThrows(
-                ResponseStatusException.class, () -> limiter.reserve("alice@example.com"));
+                ResponseStatusException.class, () -> limiter.reserveAccount("alice@example.com"));
         assertEquals(429, blocked.getStatusCode().value());
 
-        LoginRateLimiter.Reservation second = limiter.reserve("bob@example.com");
+        LoginRateLimiter.Reservation second = limiter.reserveAccount("bob@example.com");
         assertNotNull(second);
         limiter.complete(second, LoginRateLimiter.Outcome.ABANDON);
     }
 
     @Test
     void accountKeysUseDistinctFullDigestsInsteadOfSharedBuckets() {
-        LoginRateLimiter.Reservation alice = limiter.reserve("alice@example.com");
-        LoginRateLimiter.Reservation bob = limiter.reserve("bob@example.com");
+        LoginRateLimiter.Reservation alice = limiter.reserveAccount("alice@example.com");
+        LoginRateLimiter.Reservation bob = limiter.reserveAccount("bob@example.com");
 
         assertNotEquals(alice.failureKey(), bob.failureKey());
         limiter.complete(alice, LoginRateLimiter.Outcome.ABANDON);
@@ -95,7 +95,7 @@ class LoginRateLimiterRedisIntegrationTest {
                 results.add(executor.submit(() -> {
                     start.await();
                     try {
-                        return limiter.reserve("concurrent@example.com");
+                        return limiter.reserveAccount("concurrent@example.com");
                     } catch (ResponseStatusException exception) {
                         assertEquals(429, exception.getStatusCode().value());
                         return null;
@@ -120,13 +120,13 @@ class LoginRateLimiterRedisIntegrationTest {
 
     @Test
     void successfulLoginClearsOnlyItsOwnFailureCounter() {
-        LoginRateLimiter.Reservation failed = limiter.reserve("success@example.com");
+        LoginRateLimiter.Reservation failed = limiter.reserveAccount("success@example.com");
         limiter.complete(failed, LoginRateLimiter.Outcome.FAILURE);
 
-        LoginRateLimiter.Reservation successful = limiter.reserve("success@example.com");
+        LoginRateLimiter.Reservation successful = limiter.reserveAccount("success@example.com");
         limiter.complete(successful, LoginRateLimiter.Outcome.SUCCESS);
 
-        LoginRateLimiter.Reservation next = limiter.reserve("success@example.com");
+        LoginRateLimiter.Reservation next = limiter.reserveAccount("success@example.com");
         assertNotNull(next);
         limiter.complete(next, LoginRateLimiter.Outcome.ABANDON);
     }
@@ -137,13 +137,13 @@ class LoginRateLimiterRedisIntegrationTest {
         LoginRateLimiter smallLimiter = new LoginRateLimiter(
                 redis, 2, 5_000, keyPrefix + ":capacity", 2, 2_000);
 
-        LoginRateLimiter.Reservation first = smallLimiter.reserve("capacity-a@example.com");
-        LoginRateLimiter.Reservation second = smallLimiter.reserve("capacity-b@example.com");
+        LoginRateLimiter.Reservation first = smallLimiter.reserveAccount("capacity-a@example.com");
+        LoginRateLimiter.Reservation second = smallLimiter.reserveAccount("capacity-b@example.com");
         smallLimiter.complete(first, LoginRateLimiter.Outcome.ABANDON);
         smallLimiter.complete(second, LoginRateLimiter.Outcome.ABANDON);
 
         ResponseStatusException full = assertThrows(
-                ResponseStatusException.class, () -> smallLimiter.reserve("capacity-c@example.com"));
+                ResponseStatusException.class, () -> smallLimiter.reserveAccount("capacity-c@example.com"));
         assertEquals(503, full.getStatusCode().value());
         assertTrue(full.getReason().contains("capacity"));
     }
@@ -152,12 +152,12 @@ class LoginRateLimiterRedisIntegrationTest {
     void failureCounterExpiresAfterItsConfiguredWindow() throws InterruptedException {
         LoginRateLimiter shortWindowLimiter = new LoginRateLimiter(
                 redisTemplate(), 1, 300, keyPrefix + ":expiry", 20, 2_000);
-        LoginRateLimiter.Reservation failed = shortWindowLimiter.reserve("expiry@example.com");
+        LoginRateLimiter.Reservation failed = shortWindowLimiter.reserveAccount("expiry@example.com");
         shortWindowLimiter.complete(failed, LoginRateLimiter.Outcome.FAILURE);
 
         Thread.sleep(450);
 
-        LoginRateLimiter.Reservation afterExpiry = shortWindowLimiter.reserve("expiry@example.com");
+        LoginRateLimiter.Reservation afterExpiry = shortWindowLimiter.reserveAccount("expiry@example.com");
         assertNotNull(afterExpiry);
         shortWindowLimiter.complete(afterExpiry, LoginRateLimiter.Outcome.ABANDON);
     }
