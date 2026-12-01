@@ -31,17 +31,17 @@ class UserCredentialClientBuilderSelectionTest {
 
     @BeforeEach
     void configureBuilders() {
-        when(loadBalancedBuilder.requestFactory(any(ClientHttpRequestFactory.class)))
+        lenient().when(loadBalancedBuilder.requestFactory(any(ClientHttpRequestFactory.class)))
                 .thenReturn(loadBalancedBuilder);
-        when(loadBalancedBuilder.baseUrl(anyString())).thenReturn(loadBalancedBuilder);
-        when(loadBalancedBuilder.defaultHeader(anyString(), anyString())).thenReturn(loadBalancedBuilder);
-        when(loadBalancedBuilder.build()).thenReturn(restClient);
+        lenient().when(loadBalancedBuilder.baseUrl(anyString())).thenReturn(loadBalancedBuilder);
+        lenient().when(loadBalancedBuilder.defaultHeader(anyString(), anyString())).thenReturn(loadBalancedBuilder);
+        lenient().when(loadBalancedBuilder.build()).thenReturn(restClient);
 
-        when(directBuilder.requestFactory(any(ClientHttpRequestFactory.class)))
+        lenient().when(directBuilder.requestFactory(any(ClientHttpRequestFactory.class)))
                 .thenReturn(directBuilder);
-        when(directBuilder.baseUrl(anyString())).thenReturn(directBuilder);
-        when(directBuilder.defaultHeader(anyString(), anyString())).thenReturn(directBuilder);
-        when(directBuilder.build()).thenReturn(restClient);
+        lenient().when(directBuilder.baseUrl(anyString())).thenReturn(directBuilder);
+        lenient().when(directBuilder.defaultHeader(anyString(), anyString())).thenReturn(directBuilder);
+        lenient().when(directBuilder.build()).thenReturn(restClient);
     }
 
     @Test
