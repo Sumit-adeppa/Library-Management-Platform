@@ -62,7 +62,8 @@ app:
     max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES:5}
     window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS:900000}
     key-prefix: ${LOGIN_RATE_LIMIT_REDIS_KEY_PREFIX:library:identity:login-failures}
-    bucket-count: ${LOGIN_RATE_LIMIT_BUCKET_COUNT:65536}
+    max-tracked-accounts: ${LOGIN_RATE_LIMIT_MAX_TRACKED_ACCOUNTS:20000}
+    reservation-ttl-ms: ${LOGIN_RATE_LIMIT_RESERVATION_TTL_MS:120000}
 management:
   endpoints:
     web:
