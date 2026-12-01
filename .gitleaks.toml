@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow the exact documented Eureka placeholder from an earlier .env.example revision; do not suppress other values or paths."
+condition = "AND"
+paths = ['''(^|/)\.env\.example$''']
+regexes = ['''^replace_with_a_64_character_hex_secret$''']
