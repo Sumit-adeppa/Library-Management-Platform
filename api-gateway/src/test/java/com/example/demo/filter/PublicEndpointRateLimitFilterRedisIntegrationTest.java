@@ -65,9 +65,10 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
 
     @Test
     void enforcesAggregateClientQuotaAcrossSensitiveEndpoints() {
+        String prefix = "it:gateway-global:" + UUID.randomUUID();
+        ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         PublicEndpointRateLimitFilter globalLimiter = new PublicEndpointRateLimitFilter(
-                new ReactiveStringRedisTemplate(connectionFactory), new TrustedProxyAddressResolver(""),
-                "it:gateway-global:" + UUID.randomUUID(),
+                redis, new TrustedProxyAddressResolver(""), prefix,
                 60_000, 1, 1, 10, 10, 10, 10, 10);
         AtomicInteger forwarded = new AtomicInteger();
 
@@ -80,6 +81,11 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
 
         assertEquals(1, forwarded.get());
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, registration.getResponse().getStatusCode());
+
+        // The aggregate budget is checked before client-specific counters, so
+        // unique source addresses cannot allocate extra Redis keys after exhaustion.
+        int redisKeys = redis.keys(prefix + ":*").collectList().block().size();
+        assertEquals(3, redisKeys, "Only the first accepted request may create counters.");
     }
 
     private ServerWebExchange exchange(String path, String clientAddress) {
