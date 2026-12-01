@@ -121,7 +121,7 @@ The repository includes:
 - CodeQL Java analysis.
 - Dependabot version-update configuration.
 
-Version-update PRs are configured to target `development`. GitHub Dependabot security-update PRs target the repository default branch (`main`) when security updates are enabled. See the [GitHub Dependabot documentation](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#targeting-pull-requests-against-a-non-default-branch).
+After the corrected `.github/dependabot.yml` is merged into the repository default branch (`main`), it configures weekly version-update PRs targeting `development`. A copy on `development` alone does not activate the new configuration because Dependabot reads the file from the default branch. GitHub Dependabot security-update PRs target the default branch (`main`) when security updates are enabled. See the [GitHub Dependabot documentation](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#targeting-pull-requests-against-a-non-default-branch).
 
 A successful scanner run is not proof that the application has no vulnerabilities. Review findings, dependency alerts, configuration, and production network boundaries separately.
 
