@@ -33,7 +33,8 @@ public class SecurityConfig {
         if (username == null || username.isBlank()
                 || password == null
                 || password.length() < MIN_PASSWORD_LENGTH
-                || password.startsWith("replace_with_")) {
+                || password.startsWith("replace_with_")
+                || "CHANGE_ME".equals(password)) {
             throw new IllegalStateException(
                     "EUREKA_USERNAME and EUREKA_PASSWORD must be configured; use a random password of at least 32 characters.");
         }
