@@ -76,7 +76,8 @@ Default application limits are:
 |---|---:|
 | Failed login attempts per canonical account | 5 per 15 minutes |
 | In-flight login reservations per account | 1 |
-| Account identities tracked by Identity Service | 20,000 |
+| Canonical account identities tracked by Identity Service | 20,000 |
+| Unknown login identifier storage | Fixed 4,096 expiring buckets |
 | Login reservation TTL | 120 seconds |
 | Gateway per-client global quota | 120 per minute |
 | Gateway aggregate budget across all source addresses | 10,000 per minute |
