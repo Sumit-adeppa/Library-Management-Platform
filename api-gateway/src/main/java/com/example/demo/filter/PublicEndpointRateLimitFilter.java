@@ -112,24 +112,26 @@ public class PublicEndpointRateLimitFilter implements GlobalFilter, Ordered {
                         Integer.toString(policy.limit()),
                         Long.toString(windowMillis))
                 .next()
+                .defaultIfEmpty(-1L)
                 .flatMap(allowed -> allowed == 1L
                         ? chain.filter(exchange)
-                        : reject(exchange, HttpStatus.TOO_MANY_REQUESTS))
-                .switchIfEmpty(Mono.defer(() -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE)))
+                        : reject(exchange, allowed == 0L
+                                ? HttpStatus.TOO_MANY_REQUESTS
+                                : HttpStatus.SERVICE_UNAVAILABLE))
                 .onErrorResume(DataAccessException.class,
                         exception -> reject(exchange, HttpStatus.SERVICE_UNAVAILABLE));
     }
 
-    static RateLimitPolicy policyFor(String method, String path) {
+    RateLimitPolicy policyFor(String method, String path) {
         if (!"POST".equalsIgnoreCase(method) || path == null) {
             return null;
         }
         return switch (path) {
-            case "/api/identity/login" -> new RateLimitPolicy("login", 10);
-            case "/api/identity/refresh" -> new RateLimitPolicy("refresh", 30);
-            case "/api/users/register" -> new RateLimitPolicy("registration", 5);
-            case "/api/users/verify" -> new RateLimitPolicy("verification", 10);
-            case "/api/users/resend-verification" -> new RateLimitPolicy("resend", 3);
+            case "/api/identity/login" -> new RateLimitPolicy("login", loginLimit);
+            case "/api/identity/refresh" -> new RateLimitPolicy("refresh", refreshLimit);
+            case "/api/users/register" -> new RateLimitPolicy("registration", registrationLimit);
+            case "/api/users/verify" -> new RateLimitPolicy("verification", verificationLimit);
+            case "/api/users/resend-verification" -> new RateLimitPolicy("resend", resendLimit);
             default -> null;
         };
     }
