@@ -62,6 +62,7 @@ app:
     max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES:5}
     window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS:900000}
     key-prefix: ${LOGIN_RATE_LIMIT_REDIS_KEY_PREFIX:library:identity:login-failures}
+    bucket-count: ${LOGIN_RATE_LIMIT_BUCKET_COUNT:65536}
 management:
   endpoints:
     web:
