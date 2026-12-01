@@ -19,6 +19,7 @@ import org.springframework.data.domain.PageImpl;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import org.mockito.InOrder;
 
 class UserServiceImplOtpTest {
     private UserRepository users;
@@ -83,9 +84,11 @@ class UserServiceImplOtpTest {
 
         service.cleanupExpiredOtps();
 
-        verify(otps).deleteExpired(any());
-        verify(otps).deleteByEmailIn(List.of("stale@example.com"));
-        verify(users).deleteAll(List.of(stale));
+        InOrder lockOrder = inOrder(users, otps);
+        lockOrder.verify(users).findStaleUnverifiedForCleanup(any(), any());
+        lockOrder.verify(otps).deleteByEmailIn(List.of("stale@example.com"));
+        lockOrder.verify(users).deleteAll(List.of(stale));
+        lockOrder.verify(otps).deleteExpired(any());
     }
 
     @Test
