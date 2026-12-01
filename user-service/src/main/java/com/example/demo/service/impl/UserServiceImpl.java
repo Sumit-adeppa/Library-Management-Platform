@@ -14,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -47,6 +49,7 @@ public class UserServiceImpl implements UserService {
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	private String dummyPasswordHash;
+	private String dummyOtpHash;
 
 	@Value("${app.otp.expiry-minutes:10}") 
 	private long otpExpiryMinutes = 10;
@@ -60,10 +63,22 @@ public class UserServiceImpl implements UserService {
 	@Value("${app.mail.from:noreply@library.local}") 
 	private String fromAddress = "noreply@library.local";
 
+	@Value("${app.unverified-account.retention-days:7}")
+	private int unverifiedAccountRetentionDays = 7;
+
+	@Value("${app.unverified-account.cleanup-batch-size:100}")
+	private int unverifiedAccountCleanupBatchSize = 100;
+
 	@PostConstruct
 	public void initializeDummyPasswordHash() {
-		this.dummyPasswordHash =
-				passwordEncoder.encode(UUID.randomUUID().toString());
+		if (unverifiedAccountRetentionDays < 1
+				|| unverifiedAccountCleanupBatchSize < 1
+				|| unverifiedAccountCleanupBatchSize > 500) {
+			throw new IllegalStateException(
+						"Unverified-account retention and cleanup batch settings are invalid.");
+		}
+		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+		this.dummyOtpHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
 	@Override
@@ -100,12 +115,21 @@ public class UserServiceImpl implements UserService {
 
 		String email = normalizeEmail(emailAddress);
 
-		User user = userRepository.findByEmailForUpdate(email).orElseThrow(this::invalidOrExpiredCode);
+		User user = userRepository.findByEmailForUpdate(email).orElse(null);
 
-		OTP otp = otpRepository.findByEmailForUpdate(email).orElseThrow(this::invalidOrExpiredCode);
+		OTP otp = otpRepository.findByEmailForUpdate(email).orElse(null);
+
+		// Always perform one BCrypt comparison, even when the account or OTP is
+		// absent, so the expensive verification step does not disclose account state.
+		String submittedValue = submittedCode == null ? "" : submittedCode;
+		String storedHash = otp == null ? dummyOtpHash : otp.getCode();
+		boolean codeMatches = passwordEncoder.matches(submittedValue, storedHash);
+
+		if (user == null || otp == null) {
+			throw invalidOrExpiredCode();
+		}
 
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-
 		if (!otp.getExpiresAt().isAfter(now)) {
 			otpRepository.delete(otp);
 			throw invalidOrExpiredCode();
@@ -115,7 +139,7 @@ public class UserServiceImpl implements UserService {
 			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many verification attempts. Request a new code.");
 		}
 		
-		if (submittedCode == null || !passwordEncoder.matches(submittedCode, otp.getCode())) {
+		if (!codeMatches) {
 			otp.setFailedAttempts(otp.getFailedAttempts() + 1);
 			
 			otpRepository.save(otp);
@@ -201,7 +225,21 @@ public class UserServiceImpl implements UserService {
 	@Scheduled(fixedDelayString = "${app.otp.cleanup-interval-ms:3600000}")
 	@Transactional
 	public void cleanupExpiredOtps() {
-		otpRepository.deleteExpired(LocalDateTime.now(ZoneOffset.UTC));
+		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+
+		// Match verifyEmail's lock order: acquire account-row locks first, then
+		// touch associated OTP rows. This avoids user/OTP lock-order deadlocks.
+		List<User> staleUsers = userRepository.findStaleUnverifiedForCleanup(
+				now.minusDays(unverifiedAccountRetentionDays),
+				PageRequest.of(0, unverifiedAccountCleanupBatchSize, Sort.by("createdAt").ascending()));
+		if (!staleUsers.isEmpty()) {
+			List<String> staleEmails = staleUsers.stream().map(User::getEmail).toList();
+			otpRepository.deleteByEmailIn(staleEmails);
+			userRepository.deleteAll(staleUsers);
+		}
+
+		// Delete other expired OTP rows only after the stale-account lock phase.
+		otpRepository.deleteExpired(now);
 	}
 
 	private void issueVerificationCode(String email) {

@@ -57,7 +57,7 @@ The Gateway is the intended public API entry point. The identity service and use
 | `user-service` | 8082 | Registration, email verification, credential verification and user profile |
 | `book-catalog-service` | 8083 | Public book search/details and ADMIN/LIBRARIAN catalog maintenance |
 
-The ports are configurable through `.env`. The PostgreSQL servers are external prerequisites; create separate databases for the two services.
+The ports are configurable through `.env`. The PostgreSQL server is an external prerequisite; create separate databases for Identity, User, and Book Catalog services.
 
 ## Security model
 
@@ -116,7 +116,7 @@ All public application requests should be sent through the API Gateway at `http:
 | POST | `/api/identity/login` | Public | Authenticates by email or username; returns an access-token response and refresh/CSRF cookies |
 | POST | `/api/identity/refresh` | Refresh and CSRF cookies required | Rotates the refresh token and issues a new access token |
 | POST | `/api/identity/logout` | CSRF cookie/header required | Revokes the refresh-token family and clears cookies |
-| GET | `/api/users/me` | Bearer JWT | Returns the authenticated user's profile |
+| GET | `/api/users/me` | Bearer JWT | Returns the authenticated user's profile; per-client profile-read quota applies |
 | GET | `/api/books` | Public through Gateway | Searches active catalog records with pagination and optional title/author/ISBN/category filters |
 | GET | `/api/books/{id}` | Public through Gateway | Returns one active book record |
 | POST | `/api/librarian/books` | ADMIN or LIBRARIAN | Creates a catalog record |
@@ -371,7 +371,7 @@ Hex characters are URL-safe and avoid Basic-auth URL escaping issues.
 
 ### 2. Create PostgreSQL databases
 
-Create two databases on your local PostgreSQL instance:
+Create three databases on your local PostgreSQL instance:
 
 ```sql
 CREATE DATABASE library_identity;
@@ -451,8 +451,12 @@ The complete template is in `.env.example`.
 | `LOGIN_RATE_LIMIT_*` | Identity per-account rate-limit configuration |
 | `GATEWAY_RATE_LIMIT_*` | Gateway source-address rate-limit configuration |
 | `GATEWAY_RATE_LIMIT_CATALOG_READ_PER_CLIENT`, `GATEWAY_RATE_LIMIT_CATALOG_WRITE_PER_CLIENT` | Catalog read/write quotas per direct client address (defaults 60/20 per minute) |
+| `GATEWAY_RATE_LIMIT_PROFILE_READ_PER_CLIENT`, `GATEWAY_RATE_LIMIT_LOGOUT_PER_CLIENT` | Authenticated profile-read and logout quotas (defaults 120/20 per minute) |
+| `EUREKA_ALLOWED_CLIENT_CIDRS` | Required private client CIDR allowlist for production Eureka |
+| `UNVERIFIED_ACCOUNT_RETENTION_DAYS`, `UNVERIFIED_ACCOUNT_CLEANUP_BATCH_SIZE` | Retention and batch size for abandoned unverified accounts |
+| `MAIL_SMTP_STARTTLS_REQUIRED`, `MAIL_SMTP_*_TIMEOUT_MS` | SMTP STARTTLS enforcement and finite mail I/O timeouts |
 
-For production, set `APP_ENV=production`, `JWT_REFRESH_COOKIE_SECURE=true`, enable Identity/User/Eureka TLS with valid PKCS12 keystores, set `EUREKA_DEFAULT_ZONE` and `USER_SERVICE_BASE_URL` to trusted HTTPS URLs, set `REDIS_SSL_ENABLED=true` with authentication, and keep database, Redis, Eureka, Identity Service, and User Service ports private. Configure exact proxy CIDRs only when the Gateway is behind a trusted proxy. The Gateway credential is an additional application-layer gate, not a replacement for private networking or TLS.
+For production, set `APP_ENV=production`, `JWT_REFRESH_COOKIE_SECURE=true`, enable Identity/User/Book Catalog/Eureka TLS with valid PKCS12 keystores, configure `EUREKA_ALLOWED_CLIENT_CIDRS` with your exact service-network ranges, set `EUREKA_DEFAULT_ZONE` and `USER_SERVICE_BASE_URL` to trusted HTTPS URLs, add `sslmode=verify-full` to all three PostgreSQL URLs, require verified SMTP STARTTLS and timeouts, set `REDIS_SSL_ENABLED=true` with authentication, and keep database, Redis, Eureka, Identity Service, User Service, and Book Catalog ports private. Configure exact proxy CIDRs only when the Gateway is behind a trusted proxy. The Gateway credential is an additional application-layer gate, not a replacement for private networking or TLS.
 
 ## Build and test
 

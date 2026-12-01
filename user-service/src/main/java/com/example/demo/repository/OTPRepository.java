@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,4 +26,8 @@ public interface OTPRepository extends JpaRepository<OTP, UUID> {
     @Transactional
     @Query("delete from OTP o where o.expiresAt <= :now")
     int deleteExpired(@Param("now") LocalDateTime now);
+
+    @Modifying
+    @Query("delete from OTP o where o.email in :emails")
+    int deleteByEmailIn(@Param("emails") Collection<String> emails);
 }

@@ -14,9 +14,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import org.mockito.InOrder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class UserServiceImplOtpTest {
     private UserRepository users;
@@ -32,6 +35,7 @@ class UserServiceImplOtpTest {
         passwords = mock(PasswordEncoder.class);
         mail = mock(JavaMailSender.class);
         service = new UserServiceImpl(users, otps, passwords, mail);
+        ReflectionTestUtils.setField(service, "dummyOtpHash", "dummy-otp-hash");
     }
 
     @Test
@@ -69,7 +73,36 @@ class UserServiceImplOtpTest {
 
         assertEquals(400, exception.getStatusCode().value());
         verify(otps).delete(otp);
-        verify(passwords, never()).matches(anyString(), anyString());
+        verify(passwords).matches("123456", "encoded-otp");
+    }
+
+    @Test
+    void missingAccountAndOtpStillPerformDummyBcryptComparison() {
+        when(users.findByEmailForUpdate("unknown@example.com")).thenReturn(Optional.empty());
+        when(otps.findByEmailForUpdate("unknown@example.com")).thenReturn(Optional.empty());
+        when(passwords.matches("000000", "dummy-otp-hash")).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.verifyEmail("unknown@example.com", "000000"));
+
+        assertEquals(400, exception.getStatusCode().value());
+        verify(passwords).matches("000000", "dummy-otp-hash");
+    }
+
+    @Test
+    void cleanupDeletesAbandonedUnverifiedAccountsInABoundedBatch() {
+        User stale = new User("stale", "stale@example.com", "encoded", Role.MEMBER);
+        stale.setEnabled(false);
+        when(users.findStaleUnverifiedForCleanup(any(), any()))
+                .thenReturn(List.of(stale));
+
+        service.cleanupExpiredOtps();
+
+        InOrder lockOrder = inOrder(users, otps);
+        lockOrder.verify(users).findStaleUnverifiedForCleanup(any(), any());
+        lockOrder.verify(otps).deleteByEmailIn(List.of("stale@example.com"));
+        lockOrder.verify(users).deleteAll(List.of(stale));
+        lockOrder.verify(otps).deleteExpired(any());
     }
 
     @Test

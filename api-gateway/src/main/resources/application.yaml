@@ -105,6 +105,8 @@ app:
     resend-per-client-limit: ${GATEWAY_RATE_LIMIT_RESEND_PER_CLIENT:3}
     catalog-read-per-client-limit: ${GATEWAY_RATE_LIMIT_CATALOG_READ_PER_CLIENT:60}
     catalog-write-per-client-limit: ${GATEWAY_RATE_LIMIT_CATALOG_WRITE_PER_CLIENT:20}
+    profile-read-per-client-limit: ${GATEWAY_RATE_LIMIT_PROFILE_READ_PER_CLIENT:120}
+    logout-per-client-limit: ${GATEWAY_RATE_LIMIT_LOGOUT_PER_CLIENT:20}
 
 management:
   endpoints:

@@ -29,7 +29,7 @@ The project is a multi-service Spring Boot application:
 - **Book Catalog Service** manages bibliographic metadata in its own PostgreSQL database; physical inventory and loans are separate future service boundaries.
 - **Eureka** provides service discovery.
 - **Redis** stores distributed login reservations/failure counters and Gateway source-address quotas.
-- **PostgreSQL** stores User Service and Identity Service data in separate databases.
+- **PostgreSQL** stores User Service, Identity Service, and Book Catalog data in separate service-owned databases.
 
 Controls present in the source include:
 
@@ -41,12 +41,12 @@ Controls present in the source include:
 - Canonical login-account resolution: email and username aliases map to the same internal user UUID before account-level login limiting.
 - Atomic Redis login reservations and per-account failed-login counters.
 - Unknown login identifiers use a fixed set of 4,096 expiring buckets and do not consume canonical-account registry entries.
-- Gateway Redis quotas for public login, refresh, registration, verification, and resend endpoints, plus an aggregate request budget shared across all source addresses.
+- Gateway Redis quotas for login, refresh, logout, registration, verification, resend, authenticated profile reads, and catalog operations, plus an aggregate request budget shared across all source addresses.
 - Trusted-proxy parsing: forwarded client IPs are accepted only from explicitly configured proxy CIDRs; untrusted peers cannot override their source address with forwarded headers.
 - Gateway-to-service authentication: the Gateway replaces caller-supplied gateway-key headers with its configured secret, and Identity/User public API paths reject requests without that secret.
 - HTTP Basic authentication on the Eureka registry, with production startup checks for HTTPS and secure service registration.
 - Production startup checks requiring TLS for Redis, Eureka, Identity/User service instance traffic, and Book Catalog service traffic.
-- Public catalog reads and privileged catalog writes have separate Redis-backed per-client quotas at the Gateway.
+- Public catalog reads, privileged catalog writes, authenticated profile reads, and logout requests have separate Redis-backed per-client quotas at the Gateway.
 - Maven CI, Semgrep, Gitleaks, and CodeQL workflows.
 
 ## Required production deployment controls
@@ -59,7 +59,7 @@ The code controls above do not replace infrastructure security. Before exposing 
 - Keep Identity Service, User Service, Book Catalog Service, Eureka, Redis, and all service-owned PostgreSQL databases on private networks.
 - Firewall service ports so clients cannot bypass the Gateway; backend services also require the Gateway credential on public API paths, but this shared-key check does not replace network isolation.
 - Allow only the API Gateway to reach public Identity/User API paths. Identity-to-User internal authentication endpoints remain separately protected by `X-Internal-Api-Key`.
-- Restrict access to the Eureka dashboard and registry endpoints to service-network clients.
+- Restrict access to the Eureka dashboard and registry endpoints to service-network clients. In production, configure the required `EUREKA_ALLOWED_CLIENT_CIDRS` value; Eureka rejects registry requests from addresses outside that CIDR allowlist even when HTTP Basic credentials are supplied.
 - Use TLS or service-mesh mTLS from the Gateway to Eureka-registered Identity/User service instances; secure Eureka instance metadata makes the load balancer select the HTTPS service port when enabled.
 
 ### Reverse proxies and client addresses
@@ -88,6 +88,8 @@ Default application limits are:
 | Gateway registration quota per direct client address | 5 per minute |
 | Gateway email-verification quota per direct client address | 10 per minute |
 | Gateway resend-verification quota per direct client address | 3 per minute |
+| Gateway profile-read quota per direct client address | 120 per minute |
+| Gateway logout quota per direct client address | 20 per minute |
 
 A request over a quota receives HTTP 429. If Redis is unavailable, protected login and Gateway requests fail closed with HTTP 503. When the Identity Service account registry reaches its configured capacity, new account identities receive HTTP 503 rather than creating unbounded Redis keys.
 
@@ -108,22 +110,31 @@ The canonical-account registry cap bounds registered account keys. Unknown ident
 - The clients use `EUREKA_DEFAULT_ZONE` with embedded HTTP Basic credentials. Do not commit that URL when it contains real credentials.
 - Use HTTPS for Eureka in production by enabling `EUREKA_TLS_ENABLED`, configuring its key store, using an HTTPS `EUREKA_DEFAULT_ZONE`, and ensuring clients trust the server certificate. Production startup refuses HTTP Eureka registry URLs.
 - Enable `IDENTITY_TLS_ENABLED`, `USER_TLS_ENABLED`, and `BOOK_CATALOG_TLS_ENABLED`, configure the respective keystores, set secure Eureka instance metadata, and disable non-secure service ports in production.
+- Set `EUREKA_ALLOWED_CLIENT_CIDRS` to the exact private service-network CIDRs permitted to access Eureka. Production Eureka startup rejects an empty list and registry requests from outside the configured CIDRs are denied.
 - Set `USER_SERVICE_BASE_URL` to a trusted HTTPS endpoint in production and configure the service JVM trust store for its certificate. `APP_ENV=production` or `REQUIRE_USER_SERVICE_HTTPS=true` rejects an HTTP User Service URL. The local default `http://user-service` is for development only.
 - The Gateway and Identity/User services use HTTPS and the JVM's normal certificate/hostname validation. Do not disable certificate verification or install trust-all clients.
 - The `X-Gateway-Internal-Key` is a shared application credential. Keep Gateway-to-service traffic on private networks and encrypt it with TLS or service-mesh mTLS; the header is not a substitute for transport encryption.
 - The internal API key is shared by Identity Service and User Service. Store it in a secret manager, restrict network access to internal endpoints, and rotate it through a coordinated service deployment.
 
+### PostgreSQL and SMTP
+
+- Set `sslmode=verify-full` on each production `IDENTITY_DB_URL`, `USER_DB_URL`, and `BOOK_CATALOG_DB_URL`. Install the issuing CA in the service JVM trust store and use hostnames that match the database certificates. Each service refuses production startup when its JDBC URL does not explicitly require `sslmode=verify-full`.
+- Configure SMTP with STARTTLS enabled and required, server identity checking enabled, and finite connection/read/write timeouts. User Service refuses production startup when these properties are missing or disabled.
+- `UNVERIFIED_ACCOUNT_RETENTION_DAYS` defaults to 7. Old unverified accounts and their OTP rows are deleted in batches of at most `UNVERIFIED_ACCOUNT_CLEANUP_BATCH_SIZE` per cleanup run.
+
 ### JWT, cookies, CORS, and secrets
 
 - Keep the RSA private key outside source control and restrict its filesystem/secret-manager access.
 - Use a key pair of at least 2048 bits. The application validates the configured pair at startup.
-- Set `JWT_REFRESH_COOKIE_SECURE=true` in HTTPS deployments.
+- Set `JWT_REFRESH_COOKIE_SECURE=true` in HTTPS deployments. Identity Service refuses production startup if this is false.
 - Set `APP_CORS_ALLOWED_ORIGIN` to the exact production frontend origin. Do not use a wildcard origin with credentialed requests.
 - Use HTTPS for the public API and set secure cookie attributes appropriate to the deployed frontend.
 - Keep `.env`, SMTP credentials, internal API keys, Eureka credentials, database passwords, Redis credentials, private keys, certificates, and backup files out of Git.
 - Rotate any credential that is accidentally committed or disclosed. Removing it from a later commit does not invalidate a leaked secret.
 
 ## Dependency and code scanning
+
+- Keep the PostgreSQL JDBC driver at `42.7.15` or later. Spring Boot `4.0.10` manages `42.7.14`, which is affected by pgJDBC security advisories published on 2026-11-23; the parent POM overrides the managed version to the patched `42.7.15` release.
 
 The repository includes:
 

@@ -4,6 +4,7 @@ import com.example.demo.entity.User;
 import com.example.demo.enums.Role;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -24,4 +25,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     boolean existsByEmailIgnoreCase(String email);
     boolean existsByUsernameIgnoreCase(String username);
     boolean existsByRole(Role role);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.enabled = false and u.createdAt < :cutoff order by u.createdAt asc")
+    java.util.List<User> findStaleUnverifiedForCleanup(
+            @Param("cutoff") java.time.LocalDateTime cutoff, Pageable pageable);
 }

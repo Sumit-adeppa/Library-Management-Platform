@@ -37,7 +37,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         filter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), "it:gateway-rate-limit:" + UUID.randomUUID(),
-                60_000, 120, 100, 2, 30, 5, 10, 3, 60, 20);
+                60_000, 120, 100, 2, 30, 5, 10, 3, 60, 20, 120, 20);
     }
 
     @AfterEach
@@ -69,7 +69,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         PublicEndpointRateLimitFilter globalLimiter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), prefix,
-                60_000, 1, 1, 10, 10, 10, 10, 10, 60, 20);
+                60_000, 1, 1, 10, 10, 10, 10, 10, 60, 20, 120, 20);
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange login = exchange("/api/identity/login", "192.0.2.20");
@@ -94,7 +94,7 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         PublicEndpointRateLimitFilter catalogLimiter = new PublicEndpointRateLimitFilter(
                 redis, new TrustedProxyAddressResolver(""), prefix,
-                60_000, 120, 100, 10, 30, 5, 10, 3, 2, 20);
+                60_000, 120, 100, 10, 30, 5, 10, 3, 2, 20, 120, 20);
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange first = getExchange("/api/books", "192.0.2.30");
