@@ -39,8 +39,12 @@ Controls present in the source include:
 - Internal User Service authentication using `X-Internal-Api-Key`.
 - Canonical login-account resolution: email and username aliases map to the same internal user UUID before account-level login limiting.
 - Atomic Redis login reservations and per-account failed-login counters.
-- Gateway Redis quotas for public login, refresh, registration, verification, and resend endpoints.
-- HTTP Basic authentication on the Eureka registry.
+- Unknown login identifiers use a fixed set of 4,096 expiring buckets and do not consume canonical-account registry entries.
+- Gateway Redis quotas for public login, refresh, registration, verification, and resend endpoints, plus an aggregate request budget shared across all source addresses.
+- Trusted-proxy parsing: forwarded client IPs are accepted only from explicitly configured proxy CIDRs; untrusted peers cannot override their source address with forwarded headers.
+- Gateway-to-service authentication: the Gateway replaces caller-supplied gateway-key headers with its configured secret, and Identity/User public API paths reject requests without that secret.
+- HTTP Basic authentication on the Eureka registry, with production startup checks for HTTPS and secure service registration.
+- Production startup checks requiring TLS for Redis, Eureka, and Identity/User service instance traffic.
 - Maven CI, Semgrep, Gitleaks, and CodeQL workflows.
 
 ## Required production deployment controls
@@ -51,18 +55,18 @@ The code controls above do not replace infrastructure security. Before exposing 
 
 - Expose only the HTTPS ingress or API Gateway to the public internet.
 - Keep Identity Service, User Service, Eureka, Redis, and both PostgreSQL databases on private networks.
-- Firewall service ports so clients cannot bypass the Gateway and its source-address rate limits by calling Identity Service or User Service directly.
+- Firewall service ports so clients cannot bypass the Gateway; backend services also require the Gateway credential on public API paths, but this shared-key check does not replace network isolation.
+- Allow only the API Gateway to reach public Identity/User API paths. Identity-to-User internal authentication endpoints remain separately protected by `X-Internal-Api-Key`.
 - Restrict access to the Eureka dashboard and registry endpoints to service-network clients.
+- Use TLS or service-mesh mTLS from the Gateway to Eureka-registered Identity/User service instances; secure Eureka instance metadata makes the load balancer select the HTTPS service port when enabled.
 
 ### Reverse proxies and client addresses
 
-The Gateway rate limiter uses the **direct TCP peer address**. It intentionally ignores `X-Forwarded-For` and other forwarded headers because those headers are not trustworthy unless a specific proxy chain is established and enforced.
+The Gateway rate limiter uses the **direct TCP peer address** unless that peer is inside an explicitly configured `GATEWAY_TRUSTED_PROXY_CIDRS` range. Only then does it inspect `X-Forwarded-For`. It walks the chain from right to left, removing trusted proxy hops and selecting the first untrusted address. The header is limited in size and hop count; malformed values fall back to the direct peer. CIDRs must be numeric IPv4/IPv6 literals.
 
-If the Gateway is behind a reverse proxy or load balancer, its direct peer address may be the proxy address. In that deployment, all users passing through the same proxy may share the same Gateway quota. Do not fix this by blindly trusting forwarded headers.
+If the Gateway is behind a reverse proxy or load balancer, configure only the exact proxy address or narrowly scoped subnet that directly connects to it. Do not trust broad private networks or values supplied by users. Ensure network policy prevents non-proxy clients from connecting through a trusted-proxy address.
 
-Instead, either:
-- enforce client/IP request limits at the trusted ingress/WAF and ensure only that ingress can connect to the Gateway; or
-- implement a trusted-proxy resolver that accepts forwarded addresses only from explicitly configured proxy addresses and validates the forwarding chain.
+Even with application-level resolution, use an ingress/WAF for bot controls and ensure only the trusted ingress can connect to the Gateway. If no reverse proxy is used, leave `GATEWAY_TRUSTED_PROXY_CIDRS` empty.
 
 ### Rate-limit capacity and availability
 
@@ -74,7 +78,8 @@ Default application limits are:
 | In-flight login reservations per account | 1 |
 | Account identities tracked by Identity Service | 20,000 |
 | Login reservation TTL | 120 seconds |
-| Gateway global quota per direct client address | 120 per minute |
+| Gateway per-client global quota | 120 per minute |
+| Gateway aggregate budget across all source addresses | 10,000 per minute |
 | Gateway login quota per direct client address | 10 per minute |
 | Gateway refresh quota per direct client address | 30 per minute |
 | Gateway registration quota per direct client address | 5 per minute |
@@ -83,13 +88,14 @@ Default application limits are:
 
 A request over a quota receives HTTP 429. If Redis is unavailable, protected login and Gateway requests fail closed with HTTP 503. When the Identity Service account registry reaches its configured capacity, new account identities receive HTTP 503 rather than creating unbounded Redis keys.
 
-The 20,000-account cap bounds Redis key cardinality, but it is not a complete botnet or distributed-denial-of-service defense. Use upstream WAF/bot controls and global capacity monitoring. Tune the quotas for the actual user population and proxy topology.
+The canonical-account registry cap bounds registered account keys. Unknown identifiers use 4,096 fixed buckets with expiring reservations/counters, so attacker-controlled identifier strings cannot allocate one Redis key per value. The Gateway also enforces a shared aggregate budget across all client addresses. These are resource safeguards, not complete botnet or distributed-denial-of-service defenses. Use upstream WAF/bot controls, global capacity monitoring, and alerts for HTTP 503 responses due to budget or registry saturation.
 
 ### Redis
 
 - Do not expose Redis on a public interface.
 - Use authentication/ACLs and private networking in production.
 - Configure `REDIS_PASSWORD` or the deployment's equivalent Redis authentication mechanism.
+- Set `REDIS_SSL_ENABLED=true` in production. The Gateway and Identity Service startup validators refuse production mode when Redis TLS or authentication is missing.
 - Monitor memory, eviction, connection errors, and rate-limit capacity responses.
 - The supplied `docker-compose.redis.yml` is for local development only. It binds to loopback and intentionally has no password.
 
@@ -97,8 +103,11 @@ The 20,000-account cap bounds Redis key cardinality, but it is not a complete bo
 
 - Configure unique, high-entropy `EUREKA_USERNAME` and `EUREKA_PASSWORD` values. The local example uses URL-safe hexadecimal credentials.
 - The clients use `EUREKA_DEFAULT_ZONE` with embedded HTTP Basic credentials. Do not commit that URL when it contains real credentials.
-- Use HTTPS for Eureka in production by enabling `EUREKA_TLS_ENABLED`, configuring its key store, using an HTTPS `EUREKA_DEFAULT_ZONE`, and ensuring clients trust the server certificate.
-- Set `USER_SERVICE_BASE_URL` to a trusted HTTPS endpoint in production and configure the service JVM trust store for its certificate. The local default `http://user-service` is for a private development network only.
+- Use HTTPS for Eureka in production by enabling `EUREKA_TLS_ENABLED`, configuring its key store, using an HTTPS `EUREKA_DEFAULT_ZONE`, and ensuring clients trust the server certificate. Production startup refuses HTTP Eureka registry URLs.
+- Enable `IDENTITY_TLS_ENABLED` and `USER_TLS_ENABLED`, configure the respective keystores, set secure Eureka instance metadata, and disable non-secure service ports in production.
+- Set `USER_SERVICE_BASE_URL` to a trusted HTTPS endpoint in production and configure the service JVM trust store for its certificate. `APP_ENV=production` or `REQUIRE_USER_SERVICE_HTTPS=true` rejects an HTTP User Service URL. The local default `http://user-service` is for development only.
+- The Gateway and Identity/User services use HTTPS and the JVM's normal certificate/hostname validation. Do not disable certificate verification or install trust-all clients.
+- The `X-Gateway-Internal-Key` is a shared application credential. Keep Gateway-to-service traffic on private networks and encrypt it with TLS or service-mesh mTLS; the header is not a substitute for transport encryption.
 - The internal API key is shared by Identity Service and User Service. Store it in a secret manager, restrict network access to internal endpoints, and rotate it through a coordinated service deployment.
 
 ### JWT, cookies, CORS, and secrets
