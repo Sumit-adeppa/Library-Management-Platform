@@ -32,6 +32,12 @@ spring:
     locations: classpath:migration
 server:
   port: ${IDENTITY_SERVICE_PORT}
+  ssl:
+    enabled: ${IDENTITY_TLS_ENABLED:false}
+    key-store: ${IDENTITY_TLS_KEY_STORE:}
+    key-store-password: ${IDENTITY_TLS_KEY_STORE_PASSWORD:}
+    key-store-type: ${IDENTITY_TLS_KEY_STORE_TYPE:PKCS12}
+    key-alias: ${IDENTITY_TLS_KEY_ALIAS:}
 eureka:
   client:
     service-url:
@@ -43,6 +49,9 @@ eureka:
     registry-fetch-interval-seconds: 5
   instance:
     prefer-ip-address: true
+    secure-port-enabled: ${IDENTITY_TLS_ENABLED:false}
+    secure-port: ${IDENTITY_SERVICE_PORT}
+    non-secure-port-enabled: ${IDENTITY_NON_SECURE_PORT_ENABLED:true}
 app:
   jwt:
     issuer: ${JWT_ISSUER}
