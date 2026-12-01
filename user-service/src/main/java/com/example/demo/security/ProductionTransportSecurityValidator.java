@@ -22,12 +22,14 @@ public class ProductionTransportSecurityValidator {
             @Value("${spring.mail.properties.mail.smtp.ssl.checkserveridentity:false}") boolean smtpCheckServerIdentity,
             @Value("${spring.mail.properties.mail.smtp.connectiontimeout:0}") int smtpConnectionTimeout,
             @Value("${spring.mail.properties.mail.smtp.timeout:0}") int smtpReadTimeout,
-            @Value("${spring.mail.properties.mail.smtp.writetimeout:0}") int smtpWriteTimeout) {
+            @Value("${spring.mail.properties.mail.smtp.writetimeout:0}") int smtpWriteTimeout,
+            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled
                 || !usesPostgresVerifyFull(datasourceUrl)
+                || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
                 || !smtpStartTlsEnabled || !smtpStartTlsRequired || !smtpCheckServerIdentity
                 || smtpConnectionTimeout < 1 || smtpReadTimeout < 1 || smtpWriteTimeout < 1)) {
             throw new IllegalStateException(
@@ -36,23 +38,27 @@ public class ProductionTransportSecurityValidator {
     }
 
     static boolean usesPostgresVerifyFull(String jdbcUrl) {
-        if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) {
-            return false;
-        }
+        if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) return false;
         int queryStart = jdbcUrl.indexOf('?');
-        if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) {
+        if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) return false;
+        int sslModeCount = 0;
+        String effectiveSslMode = null;
+        try {
+            for (String parameter : jdbcUrl.substring(queryStart + 1).split("&", -1)) {
+                int separator = parameter.indexOf('=');
+                if (separator < 0) continue;
+                String key = java.net.URLDecoder.decode(parameter.substring(0, separator), java.nio.charset.StandardCharsets.UTF_8);
+                if ("sslmode".equalsIgnoreCase(key)) {
+                    sslModeCount++;
+                    effectiveSslMode = java.net.URLDecoder.decode(parameter.substring(separator + 1), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+        } catch (IllegalArgumentException invalidEncoding) {
             return false;
         }
-        for (String parameter : jdbcUrl.substring(queryStart + 1).split("&")) {
-            String[] pair = parameter.split("=", 2);
-            if (pair.length == 2 && "sslmode".equalsIgnoreCase(pair[0])
-                    && "verify-full".equalsIgnoreCase(pair[1])) {
-                return true;
-            }
-        }
-        return false;
+        // Reject duplicate query keys because pgJDBC applies them in sequence.
+        return sslModeCount == 1 && "verify-full".equalsIgnoreCase(effectiveSslMode);
     }
-
     private boolean isHttps(String value) {
         return value != null && value.regionMatches(true, 0, "https://", 0, 8);
     }

@@ -12,11 +12,13 @@ public class ProductionTransportSecurityValidator {
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.instance.secure-port-enabled:false}") boolean secureInstance,
             @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
-            @Value("${spring.datasource.url}") String datasourceUrl) {
+            @Value("${spring.datasource.url}") String datasourceUrl,
+            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
-                || nonSecurePortEnabled || !usesPostgresVerifyFull(datasourceUrl))) {
+                || nonSecurePortEnabled || !usesPostgresVerifyFull(datasourceUrl)
+                || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim())))) {
             throw new IllegalStateException(
                     "Production Book Catalog Service requires HTTPS Eureka, a secure-only TLS service port, and PostgreSQL sslmode=verify-full.");
         }
@@ -25,12 +27,23 @@ public class ProductionTransportSecurityValidator {
         if (jdbcUrl == null || !jdbcUrl.regionMatches(true, 0, "jdbc:postgresql://", 0, 18)) return false;
         int queryStart = jdbcUrl.indexOf('?');
         if (queryStart < 0 || queryStart == jdbcUrl.length() - 1) return false;
-        for (String parameter : jdbcUrl.substring(queryStart + 1).split("&")) {
-            String[] pair = parameter.split("=", 2);
-            if (pair.length == 2 && "sslmode".equalsIgnoreCase(pair[0])
-                    && "verify-full".equalsIgnoreCase(pair[1])) return true;
+        int sslModeCount = 0;
+        String effectiveSslMode = null;
+        try {
+            for (String parameter : jdbcUrl.substring(queryStart + 1).split("&", -1)) {
+                int separator = parameter.indexOf('=');
+                if (separator < 0) continue;
+                String key = java.net.URLDecoder.decode(parameter.substring(0, separator), java.nio.charset.StandardCharsets.UTF_8);
+                if ("sslmode".equalsIgnoreCase(key)) {
+                    sslModeCount++;
+                    effectiveSslMode = java.net.URLDecoder.decode(parameter.substring(separator + 1), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+        } catch (IllegalArgumentException invalidEncoding) {
+            return false;
         }
-        return false;
+        // Reject duplicate query keys because pgJDBC applies them in sequence.
+        return sslModeCount == 1 && "verify-full".equalsIgnoreCase(effectiveSslMode);
     }
     private boolean isHttps(String value) {
         return value != null && value.regionMatches(true, 0, "https://", 0, 8);
