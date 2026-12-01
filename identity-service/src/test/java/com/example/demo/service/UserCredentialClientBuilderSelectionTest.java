@@ -52,7 +52,7 @@ class UserCredentialClientBuilderSelectionTest {
                 "test-internal-api-key-that-is-at-least-32-characters",
                 "http://user-service", false, "development");
 
-        verify(loadBalancedBuilder).baseUrl("http://user-service", false, "development");
+        verify(loadBalancedBuilder).baseUrl("http://user-service");
         verifyNoInteractions(directBuilder);
         assertTrue(UserCredentialClient.isEurekaServiceId("http://user-service"));
     }
@@ -65,7 +65,7 @@ class UserCredentialClientBuilderSelectionTest {
                 "test-internal-api-key-that-is-at-least-32-characters",
                 "https://users.internal.example", true, "production");
 
-        verify(directBuilder).baseUrl("https://users.internal.example", true, "production");
+        verify(directBuilder).baseUrl("https://users.internal.example");
         verifyNoInteractions(loadBalancedBuilder);
         assertFalse(UserCredentialClient.isEurekaServiceId("https://users.internal.example"));
     }
@@ -90,7 +90,7 @@ class UserCredentialClientBuilderSelectionTest {
                 "test-internal-api-key-that-is-at-least-32-characters",
                 "http://users.internal.example:8443", false, "development");
 
-        verify(directBuilder).baseUrl("http://users.internal.example:8443", false, "development");
+        verify(directBuilder).baseUrl("http://users.internal.example:8443");
         verifyNoInteractions(loadBalancedBuilder);
     }
 }
