@@ -12,13 +12,17 @@ public class ProductionTransportSecurityValidator {
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.instance.secure-port-enabled:false}") boolean secureInstance,
             @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
-            @Value("${spring.datasource.url}") String datasourceUrl,
-            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode) {
+            @Value("${spring.datasource.hikari.jdbc-url:${spring.datasource.url}}") String datasourceUrl,
+            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode,
+            @Value("${spring.flyway.url:}") String flywayUrl,
+            @Value("${spring.flyway.jdbc-properties.sslmode:}") String flywaySslMode) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled || !usesPostgresVerifyFull(datasourceUrl)
-                || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim())))) {
+                || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
+                || (flywayUrl != null && !flywayUrl.isBlank() && !usesPostgresVerifyFull(flywayUrl))
+                || (flywaySslMode != null && !flywaySslMode.isBlank() && !"verify-full".equalsIgnoreCase(flywaySslMode.trim())))) {
             throw new IllegalStateException(
                     "Production Book Catalog Service requires HTTPS Eureka, a secure-only TLS service port, and PostgreSQL sslmode=verify-full.");
         }

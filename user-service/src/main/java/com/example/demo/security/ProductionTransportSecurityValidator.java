@@ -16,20 +16,24 @@ public class ProductionTransportSecurityValidator {
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.instance.secure-port-enabled:false}") boolean secureInstance,
             @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
-            @Value("${spring.datasource.url}") String datasourceUrl,
+            @Value("${spring.datasource.hikari.jdbc-url:${spring.datasource.url}}") String datasourceUrl,
             @Value("${spring.mail.properties.mail.smtp.starttls.enable:false}") boolean smtpStartTlsEnabled,
             @Value("${spring.mail.properties.mail.smtp.starttls.required:false}") boolean smtpStartTlsRequired,
             @Value("${spring.mail.properties.mail.smtp.ssl.checkserveridentity:false}") boolean smtpCheckServerIdentity,
             @Value("${spring.mail.properties.mail.smtp.connectiontimeout:0}") int smtpConnectionTimeout,
             @Value("${spring.mail.properties.mail.smtp.timeout:0}") int smtpReadTimeout,
             @Value("${spring.mail.properties.mail.smtp.writetimeout:0}") int smtpWriteTimeout,
-            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode) {
+            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode,
+            @Value("${spring.flyway.url:}") String flywayUrl,
+            @Value("${spring.flyway.jdbc-properties.sslmode:}") String flywaySslMode) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled
                 || !usesPostgresVerifyFull(datasourceUrl)
                 || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
+                || (flywayUrl != null && !flywayUrl.isBlank() && !usesPostgresVerifyFull(flywayUrl))
+                || (flywaySslMode != null && !flywaySslMode.isBlank() && !"verify-full".equalsIgnoreCase(flywaySslMode.trim()))
                 || !smtpStartTlsEnabled || !smtpStartTlsRequired || !smtpCheckServerIdentity
                 || smtpConnectionTimeout < 1 || smtpReadTimeout < 1 || smtpWriteTimeout < 1)) {
             throw new IllegalStateException(

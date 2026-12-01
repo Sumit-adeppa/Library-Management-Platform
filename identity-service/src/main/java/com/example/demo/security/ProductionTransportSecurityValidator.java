@@ -15,9 +15,11 @@ public class ProductionTransportSecurityValidator {
             @Value("${eureka.instance.non-secure-port-enabled:true}") boolean nonSecurePortEnabled,
             @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTlsEnabled,
             @Value("${spring.data.redis.password:}") String redisPassword,
-            @Value("${spring.datasource.url}") String datasourceUrl,
+            @Value("${spring.datasource.hikari.jdbc-url:${spring.datasource.url}}") String datasourceUrl,
             @Value("${app.jwt.refresh-cookie-secure:false}") boolean refreshCookieSecure,
-            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode) {
+            @Value("${spring.datasource.hikari.data-source-properties.sslmode:}") String hikariSslMode,
+            @Value("${spring.flyway.url:}") String flywayUrl,
+            @Value("${spring.flyway.jdbc-properties.sslmode:}") String flywaySslMode) {
         if ("production".equalsIgnoreCase(environment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
@@ -25,6 +27,8 @@ public class ProductionTransportSecurityValidator {
                 || redisPassword == null || redisPassword.isBlank()
                 || !usesPostgresVerifyFull(datasourceUrl)
                 || (hikariSslMode != null && !hikariSslMode.isBlank() && !"verify-full".equalsIgnoreCase(hikariSslMode.trim()))
+                || (flywayUrl != null && !flywayUrl.isBlank() && !usesPostgresVerifyFull(flywayUrl))
+                || (flywaySslMode != null && !flywaySslMode.isBlank() && !"verify-full".equalsIgnoreCase(flywaySslMode.trim()))
                 || !refreshCookieSecure)) {
             throw new IllegalStateException(
                     "Production Identity Service requires HTTPS Eureka, secure-only service TLS, authenticated TLS Redis, PostgreSQL sslmode=verify-full, and Secure refresh cookies.");
