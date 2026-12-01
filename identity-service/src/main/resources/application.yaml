@@ -58,6 +58,7 @@ app:
   security:
     internal-api-key: ${INTERNAL_SERVICE_API_KEY}
     allowed-origin: ${APP_CORS_ALLOWED_ORIGIN}
+    user-service-base-url: ${USER_SERVICE_BASE_URL:http://user-service}
   login-rate-limit:
     max-failures: ${LOGIN_RATE_LIMIT_ACCOUNT_MAX_FAILURES:5}
     window-ms: ${LOGIN_RATE_LIMIT_WINDOW_MS:900000}
