@@ -24,6 +24,11 @@ eureka:
     enable-self-preservation: ${EUREKA_ENABLE_SELF_PRESERVATION:true}
     renewal-percent-threshold: ${EUREKA_RENEWAL_PERCENT_THRESHOLD:0.85}
 
+app:
+  discovery:
+    username: ${EUREKA_USERNAME}
+    password: ${EUREKA_PASSWORD}
+
 management:
   endpoints:
     web:
