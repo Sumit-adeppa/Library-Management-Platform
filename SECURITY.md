@@ -26,6 +26,7 @@ The project is a multi-service Spring Boot application:
 - **API Gateway** is the intended public application entry point.
 - **Identity Service** manages login, JWT issuance, refresh-token rotation, and logout.
 - **User Service** manages user accounts, email verification, credential verification, and user profiles.
+- **Book Catalog Service** manages bibliographic metadata in its own PostgreSQL database; physical inventory and loans are separate future service boundaries.
 - **Eureka** provides service discovery.
 - **Redis** stores distributed login reservations/failure counters and Gateway source-address quotas.
 - **PostgreSQL** stores User Service and Identity Service data in separate databases.
@@ -44,7 +45,8 @@ Controls present in the source include:
 - Trusted-proxy parsing: forwarded client IPs are accepted only from explicitly configured proxy CIDRs; untrusted peers cannot override their source address with forwarded headers.
 - Gateway-to-service authentication: the Gateway replaces caller-supplied gateway-key headers with its configured secret, and Identity/User public API paths reject requests without that secret.
 - HTTP Basic authentication on the Eureka registry, with production startup checks for HTTPS and secure service registration.
-- Production startup checks requiring TLS for Redis, Eureka, and Identity/User service instance traffic.
+- Production startup checks requiring TLS for Redis, Eureka, Identity/User service instance traffic, and Book Catalog service traffic.
+- Public catalog reads and privileged catalog writes have separate Redis-backed per-client quotas at the Gateway.
 - Maven CI, Semgrep, Gitleaks, and CodeQL workflows.
 
 ## Required production deployment controls
@@ -54,7 +56,7 @@ The code controls above do not replace infrastructure security. Before exposing 
 ### Network boundaries
 
 - Expose only the HTTPS ingress or API Gateway to the public internet.
-- Keep Identity Service, User Service, Eureka, Redis, and both PostgreSQL databases on private networks.
+- Keep Identity Service, User Service, Book Catalog Service, Eureka, Redis, and all service-owned PostgreSQL databases on private networks.
 - Firewall service ports so clients cannot bypass the Gateway; backend services also require the Gateway credential on public API paths, but this shared-key check does not replace network isolation.
 - Allow only the API Gateway to reach public Identity/User API paths. Identity-to-User internal authentication endpoints remain separately protected by `X-Internal-Api-Key`.
 - Restrict access to the Eureka dashboard and registry endpoints to service-network clients.
@@ -105,7 +107,7 @@ The canonical-account registry cap bounds registered account keys. Unknown ident
 - Configure unique, high-entropy `EUREKA_USERNAME` and `EUREKA_PASSWORD` values. The local example uses URL-safe hexadecimal credentials.
 - The clients use `EUREKA_DEFAULT_ZONE` with embedded HTTP Basic credentials. Do not commit that URL when it contains real credentials.
 - Use HTTPS for Eureka in production by enabling `EUREKA_TLS_ENABLED`, configuring its key store, using an HTTPS `EUREKA_DEFAULT_ZONE`, and ensuring clients trust the server certificate. Production startup refuses HTTP Eureka registry URLs.
-- Enable `IDENTITY_TLS_ENABLED` and `USER_TLS_ENABLED`, configure the respective keystores, set secure Eureka instance metadata, and disable non-secure service ports in production.
+- Enable `IDENTITY_TLS_ENABLED`, `USER_TLS_ENABLED`, and `BOOK_CATALOG_TLS_ENABLED`, configure the respective keystores, set secure Eureka instance metadata, and disable non-secure service ports in production.
 - Set `USER_SERVICE_BASE_URL` to a trusted HTTPS endpoint in production and configure the service JVM trust store for its certificate. `APP_ENV=production` or `REQUIRE_USER_SERVICE_HTTPS=true` rejects an HTTP User Service URL. The local default `http://user-service` is for development only.
 - The Gateway and Identity/User services use HTTPS and the JVM's normal certificate/hostname validation. Do not disable certificate verification or install trust-all clients.
 - The `X-Gateway-Internal-Key` is a shared application credential. Keep Gateway-to-service traffic on private networks and encrypt it with TLS or service-mesh mTLS; the header is not a substitute for transport encryption.

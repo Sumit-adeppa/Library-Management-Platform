@@ -49,6 +49,10 @@ spring:
               predicates:
                 - Path=/api/users/me
                 - Method=GET
+            - id: book-catalog-api
+              uri: lb://book-catalog-service
+              predicates:
+                - Path=/api/books,/api/books/**,/api/librarian/books,/api/librarian/books/**
           globalcors:
             add-to-simple-url-handler-mapping: true
             cors-configurations:

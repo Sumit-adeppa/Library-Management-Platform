@@ -1,0 +1,31 @@
+package com.example.demo.repository;
+
+import com.example.demo.entity.Book;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface BookRepository extends JpaRepository<Book, UUID> {
+    boolean existsByIsbn(String isbn);
+    boolean existsByIsbnAndIdNot(String isbn, UUID id);
+    Optional<Book> findByIdAndActiveTrue(UUID id);
+
+    @Query("""
+            SELECT b FROM Book b
+            WHERE b.active = true
+              AND (:query IS NULL
+                   OR LOWER(b.title) LIKE LOWER(CONCAT('%', :query, '%'))
+                   OR LOWER(b.author) LIKE LOWER(CONCAT('%', :query, '%'))
+                   OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :query, '%')))
+              AND (:category IS NULL OR LOWER(b.category) = LOWER(:category))
+            """)
+    Page<Book> searchActive(
+            @Param("query") String query,
+            @Param("category") String category,
+            Pageable pageable);
+}
