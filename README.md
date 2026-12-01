@@ -275,7 +275,7 @@ sequenceDiagram
 
 ### 1. Configure environment
 
-Copy `.env.example` to `.env` at the repository root and replace every `replace_with_...` value. The project imports `.env` as a properties file; do not surround values with quotes.
+Copy `.env.example` to `.env` at the repository root and replace every `replace_with_...` and `CHANGE_ME` value. The project imports `.env` as a properties file; do not surround values with quotes.
 
 Generate an RSA key pair:
 
