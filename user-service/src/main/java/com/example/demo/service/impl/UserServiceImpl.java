@@ -49,6 +49,7 @@ public class UserServiceImpl implements UserService {
 	private final SecureRandom secureRandom = new SecureRandom();
 
 	private String dummyPasswordHash;
+	private String dummyOtpHash;
 
 	@Value("${app.otp.expiry-minutes:10}") 
 	private long otpExpiryMinutes = 10;
@@ -77,6 +78,7 @@ public class UserServiceImpl implements UserService {
 						"Unverified-account retention and cleanup batch settings are invalid.");
 		}
 		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
+		this.dummyOtpHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
 	@Override

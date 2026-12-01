@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class UserServiceImplOtpTest {
     private UserRepository users;
@@ -35,6 +36,7 @@ class UserServiceImplOtpTest {
         passwords = mock(PasswordEncoder.class);
         mail = mock(JavaMailSender.class);
         service = new UserServiceImpl(users, otps, passwords, mail);
+        ReflectionTestUtils.setField(service, "dummyOtpHash", "dummy-otp-hash");
         ReflectionTestUtils.setField(service, "dummyOtpHash", "dummy-otp-hash");
     }
 
@@ -74,6 +76,19 @@ class UserServiceImplOtpTest {
         assertEquals(400, exception.getStatusCode().value());
         verify(otps).delete(otp);
         verify(passwords).matches("123456", "encoded-otp");
+    }
+
+    @Test
+    void missingAccountAndOtpStillPerformDummyBcryptComparison() {
+        when(users.findByEmailForUpdate("unknown@example.com")).thenReturn(Optional.empty());
+        when(otps.findByEmailForUpdate("unknown@example.com")).thenReturn(Optional.empty());
+        when(passwords.matches("000000", "dummy-otp-hash")).thenReturn(false);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.verifyEmail("unknown@example.com", "000000"));
+
+        assertEquals(400, exception.getStatusCode().value());
+        verify(passwords).matches("000000", "dummy-otp-hash");
     }
 
     @Test
