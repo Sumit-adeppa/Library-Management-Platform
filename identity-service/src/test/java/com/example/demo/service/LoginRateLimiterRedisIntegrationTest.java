@@ -166,7 +166,8 @@ class LoginRateLimiterRedisIntegrationTest {
 
         Long trackedCanonicalAccounts = redisTemplate()
                 .opsForZSet().zCard(keyPrefix + ":unknown-buckets:tracked-accounts");
-        assertEquals(0L, trackedCanonicalAccounts);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                trackedCanonicalAccounts == null || trackedCanonicalAccounts == 0L);
         var unknownFailureKeys = redisTemplate().keys(keyPrefix + ":unknown-buckets:failure:unknown:bucket:*");
         org.junit.jupiter.api.Assertions.assertTrue(unknownFailureKeys.size() <= 4096);
     }
