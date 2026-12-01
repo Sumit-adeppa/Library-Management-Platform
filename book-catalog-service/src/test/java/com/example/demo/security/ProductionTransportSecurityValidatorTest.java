@@ -69,6 +69,15 @@ class ProductionTransportSecurityValidatorTest {
                 "jdbc:postgresql://db:5432/catalog?sslmode=verify-full&sslfactory=org.postgresql.ssl.NonValidatingFactory"));
         assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
                 "jdbc:postgresql://db:5432/catalog?sslmode=verify-full&sslhostnameverifier=com.example.AcceptAll"));
+        assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
+                "jdbc:postgresql://db:5432/catalog?sslmode=verify-full&sslfactoryarg=custom"));
+    }
+
+    @Test void rejectsHikariAndFlywaySslFactoryArgumentOverrides() {
+        assertThrows(IllegalStateException.class, () -> validator(DB, "", "", "",
+                "", "custom-trust-config", "", "", "", ""));
+        assertThrows(IllegalStateException.class, () -> validator(DB, "", "", "",
+                "", "", "", "", "custom-trust-config", ""));
     }
 
     @Test void acceptsProductionWithVerifiedDatabaseTls() {

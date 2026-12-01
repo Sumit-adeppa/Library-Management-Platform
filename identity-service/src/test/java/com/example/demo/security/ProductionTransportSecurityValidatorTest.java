@@ -94,11 +94,24 @@ class ProductionTransportSecurityValidatorTest {
                 "", "", "com.example.AcceptAllHostnameVerifier"));
     }
 
+    @Test void rejectsHikariAndFlywaySslFactoryArgumentOverrides() {
+        assertThrows(IllegalStateException.class, () -> validator(
+                "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12", true, false,
+                true, "redis-secret", DB, true, "", "", "",
+                "", "custom-trust-config", "", "", "", ""));
+        assertThrows(IllegalStateException.class, () -> validator(
+                "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12", true, false,
+                true, "redis-secret", DB, true, "", "", "", "", "", "",
+                "", "custom-trust-config", ""));
+    }
+
     @Test void rejectsUrlSslFactoryAndHostnameVerifierParameters() {
         assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
                 "jdbc:postgresql://db:5432/identity?sslmode=verify-full&sslfactory=org.postgresql.ssl.NonValidatingFactory"));
         assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
                 "jdbc:postgresql://db:5432/identity?sslmode=verify-full&sslhostnameverifier=com.example.AcceptAll"));
+        assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
+                "jdbc:postgresql://db:5432/identity?sslmode=verify-full&sslfactoryarg=custom"));
     }
 
     @Test void acceptsProductionWithSecureTransportAndRefreshCookie() {

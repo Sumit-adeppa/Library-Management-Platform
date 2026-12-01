@@ -83,6 +83,15 @@ class ProductionTransportSecurityValidatorTest {
                 "com.example.AcceptAllHostnameVerifier", true, true, true, 5000, 10000, 10000));
     }
 
+    @Test void rejectsHikariAndFlywaySslFactoryArgumentOverrides() {
+        assertThrows(IllegalStateException.class, () -> validator(
+                DATABASE, "", "", "", "", "custom-trust-config", "", "", "", "",
+                true, true, true, 5000, 10000, 10000));
+        assertThrows(IllegalStateException.class, () -> validator(
+                DATABASE, "", "", "", "", "", "", "", "custom-trust-config", "",
+                true, true, true, 5000, 10000, 10000));
+    }
+
     @Test void acceptsProductionOnlyWithVerifiedDatabaseAndSmtpTransport() {
         assertDoesNotThrow(() -> validator(
                 DATABASE, "", "", "", "", "", "", "", "", "",
@@ -98,6 +107,8 @@ class ProductionTransportSecurityValidatorTest {
                 "jdbc:postgresql://db:5432/library?sslmode=verify-full&%73slfactory=org.postgresql.ssl.NonValidatingFactory"));
         assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
                 "jdbc:postgresql://db:5432/library?sslmode=verify-full&sslfactory"));
+        assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
+                "jdbc:postgresql://db:5432/library?sslmode=verify-full&sslfactoryarg=custom"));
     }
 
     @Test void recognizesOnlySingleVerifyFullPostgresSslMode() {
