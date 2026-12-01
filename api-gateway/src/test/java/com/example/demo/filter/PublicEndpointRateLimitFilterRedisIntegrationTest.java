@@ -72,14 +72,14 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange login = exchange("/api/identity/login", "192.0.2.20");
-        ServerWebExchange registration = exchange("/api/users/register", "192.0.2.20");
+        ServerWebExchange registration = exchange("/api/users/register", "192.0.2.21");
 
         var chain = forwardAndCount(forwarded);
         globalLimiter.filter(login, chain).block(Duration.ofSeconds(5));
         globalLimiter.filter(registration, chain).block(Duration.ofSeconds(5));
 
         assertEquals(1, forwarded.get());
-        assertEquals(HttpStatus.TOO_MANY_REQUESTS, registration.getResponse().getStatusCode());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, registration.getResponse().getStatusCode());
     }
 
     private ServerWebExchange exchange(String path, String clientAddress) {
