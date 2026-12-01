@@ -10,7 +10,7 @@ class PublicEndpointRateLimitFilterTest {
     @Test
     void assignsStrictLimitsToSensitivePublicPostEndpoints() {
         PublicEndpointRateLimitFilter filter = new PublicEndpointRateLimitFilter(
-                null, "test", 60_000, 120, 10, 30, 5, 10, 3);
+                null, new TrustedProxyAddressResolver(""), "test", 60_000, 120, 100, 10, 30, 5, 10, 3);
 
         assertEquals(new PublicEndpointRateLimitFilter.RateLimitPolicy("login", 10),
                 filter.policyFor("POST", "/api/identity/login"));
