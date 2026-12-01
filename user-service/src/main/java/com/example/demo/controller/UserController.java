@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -39,8 +40,19 @@ public class UserController {
 
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse> verify(@Valid @RequestBody VerifyEmailRequest request) {
-        userService.verifyEmail(request.email(), request.code());
-        return ResponseEntity.ok(new ApiResponse("Email verified successfully."));
+        // Do not reveal whether an address has a pending verification record.
+        // The service still updates failure counters and enforces OTP expiry.
+        try {
+            userService.verifyEmail(request.email(), request.code());
+        } catch (ResponseStatusException exception) {
+            int status = exception.getStatusCode().value();
+            if (status != HttpStatus.BAD_REQUEST.value()
+                    && status != HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw exception;
+            }
+        }
+        return ResponseEntity.accepted().body(new ApiResponse(
+                "If the verification details are valid, the account verification has been processed."));
     }
 
     @PostMapping("/resend-verification")

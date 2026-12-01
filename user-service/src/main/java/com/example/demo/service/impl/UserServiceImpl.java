@@ -14,6 +14,9 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -60,10 +63,21 @@ public class UserServiceImpl implements UserService {
 	@Value("${app.mail.from:noreply@library.local}") 
 	private String fromAddress = "noreply@library.local";
 
+	@Value("${app.unverified-account.retention-days:7}")
+	private int unverifiedAccountRetentionDays = 7;
+
+	@Value("${app.unverified-account.cleanup-batch-size:100}")
+	private int unverifiedAccountCleanupBatchSize = 100;
+
 	@PostConstruct
 	public void initializeDummyPasswordHash() {
-		this.dummyPasswordHash =
-				passwordEncoder.encode(UUID.randomUUID().toString());
+		if (unverifiedAccountRetentionDays < 1
+				|| unverifiedAccountCleanupBatchSize < 1
+				|| unverifiedAccountCleanupBatchSize > 500) {
+			throw new IllegalStateException(
+						"Unverified-account retention and cleanup batch settings are invalid.");
+		}
+		this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
 	}
 
 	@Override
@@ -201,7 +215,19 @@ public class UserServiceImpl implements UserService {
 	@Scheduled(fixedDelayString = "${app.otp.cleanup-interval-ms:3600000}")
 	@Transactional
 	public void cleanupExpiredOtps() {
-		otpRepository.deleteExpired(LocalDateTime.now(ZoneOffset.UTC));
+		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+		otpRepository.deleteExpired(now);
+
+		// Lock and remove at most one bounded batch per run. Verification uses
+		// the same account row lock, preventing cleanup from racing activation.
+		Page<User> staleUsers = userRepository.findStaleUnverifiedForCleanup(
+				now.minusDays(unverifiedAccountRetentionDays),
+				PageRequest.of(0, unverifiedAccountCleanupBatchSize, Sort.by("createdAt").ascending()));
+		if (!staleUsers.isEmpty()) {
+			List<String> staleEmails = staleUsers.getContent().stream().map(User::getEmail).toList();
+			otpRepository.deleteByEmailIn(staleEmails);
+			userRepository.deleteAll(staleUsers.getContent());
+		}
 	}
 
 	private void issueVerificationCode(String email) {
