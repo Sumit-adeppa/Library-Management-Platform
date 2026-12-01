@@ -13,6 +13,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,7 +22,9 @@ import java.util.UUID;
 public class UserCredentialClient {
     private final RestClient restClient;
 
-    public UserCredentialClient(@LoadBalanced RestClient.Builder builder,
+    public UserCredentialClient(
+            @LoadBalanced RestClient.Builder loadBalancedBuilder,
+            RestClient.Builder directBuilder,
             @Value("${app.security.internal-api-key}") String internalApiKey,
             @Value("${app.security.user-service-base-url:http://user-service}") String userServiceBaseUrl) {
         if (internalApiKey == null || internalApiKey.length() < 32
@@ -32,9 +35,27 @@ public class UserCredentialClient {
         requestFactory.setConnectTimeout(Duration.ofSeconds(3));
         requestFactory.setReadTimeout(Duration.ofSeconds(10));
 
-        this.restClient = builder.requestFactory(requestFactory)
+        RestClient.Builder selectedBuilder = isEurekaServiceId(userServiceBaseUrl)
+                ? loadBalancedBuilder
+                : directBuilder;
+
+        this.restClient = selectedBuilder.requestFactory(requestFactory)
                 .baseUrl(userServiceBaseUrl)
                 .defaultHeader("X-Internal-Api-Key", internalApiKey).build();
+    }
+
+    /**
+     * Only the local Eureka service URI uses Spring Cloud load balancing.
+     * Explicit hostnames and HTTPS URLs are dialed directly, with normal JVM
+     * TLS certificate and hostname validation.
+     */
+    static boolean isEurekaServiceId(String baseUrl) {
+        URI uri = URI.create(baseUrl);
+        return "http".equalsIgnoreCase(uri.getScheme())
+                && "user-service".equalsIgnoreCase(uri.getHost())
+                && uri.getUserInfo() == null
+                && (uri.getPort() == -1 || uri.getPort() == 80);
+
     }
 
     public Optional<UUID> resolveLoginAccountId(String identifier) {
