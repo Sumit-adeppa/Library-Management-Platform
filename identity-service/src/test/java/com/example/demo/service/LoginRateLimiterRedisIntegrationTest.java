@@ -149,6 +149,29 @@ class LoginRateLimiterRedisIntegrationTest {
     }
 
     @Test
+    void manyUnknownIdentifiersDoNotConsumeCanonicalAccountRegistryCapacity() {
+        LoginRateLimiter tinyRegistry = new LoginRateLimiter(
+                redisTemplate(), 2, 5_000, keyPrefix + ":unknown-buckets", 1, 2_000);
+
+        for (int index = 0; index < 1_000; index++) {
+            try {
+                LoginRateLimiter.Reservation reservation =
+                        tinyRegistry.reserveUnknownIdentifier("unregistered-" + index + "@example.com");
+                tinyRegistry.complete(reservation, LoginRateLimiter.Outcome.FAILURE);
+            } catch (ResponseStatusException exception) {
+                // Collisions inside the fixed bucket set are deliberately shared.
+                assertEquals(429, exception.getStatusCode().value());
+            }
+        }
+
+        Long trackedCanonicalAccounts = redisTemplate()
+                .opsForZSet().zCard(keyPrefix + ":unknown-buckets:tracked-accounts");
+        assertEquals(0L, trackedCanonicalAccounts);
+        var unknownFailureKeys = redisTemplate().keys(keyPrefix + ":unknown-buckets:failure:unknown:bucket:*");
+        org.junit.jupiter.api.Assertions.assertTrue(unknownFailureKeys.size() <= 4096);
+    }
+
+    @Test
     void failureCounterExpiresAfterItsConfiguredWindow() throws InterruptedException {
         LoginRateLimiter shortWindowLimiter = new LoginRateLimiter(
                 redisTemplate(), 1, 300, keyPrefix + ":expiry", 20, 2_000);
