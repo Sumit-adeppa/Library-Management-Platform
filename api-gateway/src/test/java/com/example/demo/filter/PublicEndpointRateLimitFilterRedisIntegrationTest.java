@@ -36,8 +36,8 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
 
         ReactiveStringRedisTemplate redis = new ReactiveStringRedisTemplate(connectionFactory);
         filter = new PublicEndpointRateLimitFilter(
-                redis, "it:gateway-rate-limit:" + UUID.randomUUID(),
-                60_000, 120, 2, 30, 5, 10, 3);
+                redis, new TrustedProxyAddressResolver(""), "it:gateway-rate-limit:" + UUID.randomUUID(),
+                60_000, 120, 100, 2, 30, 5, 10, 3);
     }
 
     @AfterEach
@@ -66,9 +66,9 @@ class PublicEndpointRateLimitFilterRedisIntegrationTest {
     @Test
     void enforcesAggregateClientQuotaAcrossSensitiveEndpoints() {
         PublicEndpointRateLimitFilter globalLimiter = new PublicEndpointRateLimitFilter(
-                new ReactiveStringRedisTemplate(connectionFactory),
+                new ReactiveStringRedisTemplate(connectionFactory), new TrustedProxyAddressResolver(""),
                 "it:gateway-global:" + UUID.randomUUID(),
-                60_000, 1, 10, 10, 10, 10, 10);
+                60_000, 1, 1, 10, 10, 10, 10, 10);
         AtomicInteger forwarded = new AtomicInteger();
 
         ServerWebExchange login = exchange("/api/identity/login", "192.0.2.20");
