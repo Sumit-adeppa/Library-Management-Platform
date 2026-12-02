@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -32,6 +33,18 @@ class UserServiceImplRegistrationTest {
         passwords = mock(PasswordEncoder.class);
         mail = mock(JavaMailSender.class);
         service = new UserServiceImpl(users, otps, passwords, mail);
+    }
+
+
+    @Test
+    void registrationIdentityLookupNormalizesBothSubmittedValues() {
+        when(users.existsByEmailIgnoreCase("member@example.com")).thenReturn(false);
+        when(users.existsByUsernameIgnoreCase("member")).thenReturn(true);
+
+        assertTrue(service.registrationIdentityExists(" Member@Example.com ", " Member "));
+
+        verify(users).existsByEmailIgnoreCase("member@example.com");
+        verify(users).existsByUsernameIgnoreCase("member");
     }
 
 

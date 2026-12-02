@@ -114,6 +114,15 @@ public class UserServiceImpl implements UserService {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public boolean registrationIdentityExists(String emailAddress, String usernameValue) {
+		String email = normalizeEmail(emailAddress);
+		String username = normalizeUsername(usernameValue);
+		return userRepository.existsByEmailIgnoreCase(email)
+				|| userRepository.existsByUsernameIgnoreCase(username);
+	}
+
+	@Override
 	@Transactional(noRollbackFor = ResponseStatusException.class)
 	public void verifyEmail(String emailAddress, String submittedCode) {
 
