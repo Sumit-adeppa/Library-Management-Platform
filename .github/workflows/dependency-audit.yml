@@ -18,8 +18,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  detect-reactor:
+    name: Detect Maven service modules
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.reactor.outputs.available }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Detect Maven service modules
+        id: reactor
+        shell: bash
+        run: |
+          if find . -mindepth 2 -name pom.xml -not -path '*/target/*' -print -quit | grep -q .; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Maven service modules exist on this branch; dependency scans are not applicable."
+          fi
+
   owasp-dependency-check:
     name: OWASP Dependency-Check
+    needs: detect-reactor
+    if: needs.detect-reactor.outputs.available == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -64,13 +85,15 @@ jobs:
 
   osv-scanner:
     name: OSV-Scanner
+    needs: detect-reactor
+    if: needs.detect-reactor.outputs.available == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - name: Scan Maven manifests with OSV-Scanner
+      - name: Scan Maven service manifests with OSV-Scanner
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/src" \
