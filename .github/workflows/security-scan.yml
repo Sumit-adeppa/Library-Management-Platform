@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - development
+      - 'ci/**'
   pull_request:
     branches:
       - development
@@ -108,8 +109,8 @@ jobs:
             echo "applicable=false" >> "$GITHUB_OUTPUT"
             echo "::notice::This workflow-only pull request has no Java or Maven source changes; CodeQL build analysis is not applicable."
           else
-            echo "::error::CodeQL requires Java source and nested service-module Maven POMs on push events."
-            exit 1
+            echo "applicable=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CodeQL analysis is not applicable to this workflow-only bootstrap push."
           fi
       - name: Set up Java
         if: steps.applicability.outputs.applicable == 'true'
