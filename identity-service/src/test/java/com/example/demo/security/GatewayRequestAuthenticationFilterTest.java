@@ -27,6 +27,19 @@ class GatewayRequestAuthenticationFilterTest {
     }
 
     @Test
+    void allowsDirectHealthProbeWithoutGatewayCredential() throws Exception {
+        GatewayRequestAuthenticationFilter filter = new GatewayRequestAuthenticationFilter(SECRET);
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/health");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean reachedHealthEndpoint = new AtomicBoolean();
+
+        filter.doFilter(request, response, (req, res) -> reachedHealthEndpoint.set(true));
+
+        assertEquals(200, response.getStatus());
+        assertTrue(reachedHealthEndpoint.get());
+    }
+
+    @Test
     void acceptsRequestWithGatewayCredential() throws Exception {
         GatewayRequestAuthenticationFilter filter = new GatewayRequestAuthenticationFilter(SECRET);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/identity/login");
