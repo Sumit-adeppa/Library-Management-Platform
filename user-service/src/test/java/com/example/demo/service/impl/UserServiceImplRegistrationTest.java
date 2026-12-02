@@ -1,5 +1,6 @@
 package com.example.demo.service.impl;
 
+import com.example.demo.entity.OTP;
 import com.example.demo.entity.User;
 import com.example.demo.repository.OTPRepository;
 import com.example.demo.repository.UserRepository;
@@ -9,6 +10,9 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +51,7 @@ class UserServiceImplRegistrationTest {
         verify(otps).saveAndFlush(argThat(otp ->
                 "new@example.com".equals(otp.getEmail())
                         && "encoded-value".equals(otp.getCode())));
+        verify(otps).delete(argThat(otp -> "encoded-value".equals(otp.getCode())));
         verify(mail).send(any(SimpleMailMessage.class));
     }
 
@@ -55,7 +60,14 @@ class UserServiceImplRegistrationTest {
         User existingUser = new User("member", "member@example.com", "encoded-password", null);
         existingUser.setEnabled(false);
         when(users.findByEmailForUpdate("member@example.com")).thenReturn(java.util.Optional.of(existingUser));
-        when(otps.findByEmailForUpdate("member@example.com")).thenReturn(java.util.Optional.empty());
+        OTP previouslyUsableOtp = new OTP();
+        previouslyUsableOtp.setEmail("member@example.com");
+        previouslyUsableOtp.setCode("previously-usable-hash");
+        previouslyUsableOtp.setExpiresAt(LocalDateTime.now(ZoneOffset.UTC).plusMinutes(5));
+        previouslyUsableOtp.setFailedAttempts(2);
+        previouslyUsableOtp.setSentAt(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(5));
+        when(otps.findByEmailForUpdate("member@example.com"))
+                .thenReturn(java.util.Optional.of(previouslyUsableOtp));
         when(passwords.encode(anyString())).thenReturn("encoded-value");
         doThrow(new MailSendException("SMTP unavailable"))
                 .when(mail).send(any(SimpleMailMessage.class));
@@ -65,6 +77,8 @@ class UserServiceImplRegistrationTest {
         verify(otps).saveAndFlush(argThat(otp ->
                 "member@example.com".equals(otp.getEmail())
                         && "encoded-value".equals(otp.getCode())));
+        verify(otps).delete(argThat(otp -> "encoded-value".equals(otp.getCode())));
+        verify(otps, never()).delete(same(previouslyUsableOtp));
         verify(mail).send(any(SimpleMailMessage.class));
     }
 
