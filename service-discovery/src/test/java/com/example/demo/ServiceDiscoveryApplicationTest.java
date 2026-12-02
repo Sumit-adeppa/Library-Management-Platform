@@ -10,6 +10,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(properties = {
+        "app.environment=development",
         "app.discovery.username=test-discovery-client",
         "app.discovery.password=test-discovery-password-at-least-32-characters"
 })
