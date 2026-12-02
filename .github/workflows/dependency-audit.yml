@@ -71,11 +71,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Scan Maven manifests with OSV-Scanner
-        # Immutable v2.7.1 image digest, verified against the upstream GHCR package metadata.
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/src" \
-            ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
+            ghcr.io/google/osv-scanner:v2.7.1 \
             scan -r /src --format json --output-file /src/osv-results.json
 
       - name: Upload OSV-Scanner report
