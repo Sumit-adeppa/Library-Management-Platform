@@ -38,8 +38,7 @@ public class GatewayRequestAuthenticationFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
         return !(path.startsWith("/api/identity/")
-                || "/.well-known/jwks.json".equals(path)
-                || "/actuator/health".equals(path));
+                || "/.well-known/jwks.json".equals(path));
     }
 
     @Override
