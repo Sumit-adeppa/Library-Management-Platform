@@ -52,12 +52,14 @@ class UserControllerRegistrationTest {
     }
 
     @Test
-    void concurrentEmailOrUsernameUniquenessConflictsReturnGenericAcceptedResponse() {
+    void concurrentDuplicateRegistrationUsesIdentityLookupRegardlessOfPostgresConstraintName() {
         UserService service = mock(UserService.class);
         UserController controller = new UserController(service);
-        doThrow(uniqueViolation("uk_users_email"))
-                .doThrow(uniqueViolation("uk_users_username"))
+        doThrow(uniqueViolation("users_email_key"))
+                .doThrow(uniqueViolation("users_username_key"))
                 .when(service).register(any());
+        when(service.registrationIdentityExists("member@example.com", "member-one")).thenReturn(true);
+        when(service.registrationIdentityExists("another@example.com", "member")).thenReturn(true);
 
         var emailConflict = controller.register(
                 new RegisterRequest("member-one", "member@example.com", "a-valid-password"));
@@ -68,25 +70,43 @@ class UserControllerRegistrationTest {
         assertEquals(HttpStatus.ACCEPTED, usernameConflict.getStatusCode());
         assertEquals(emailConflict.getBody(), usernameConflict.getBody());
         assertTrue(emailConflict.getBody().message().contains("If the registration details are eligible"));
+        verify(service).registrationIdentityExists("member@example.com", "member-one");
+        verify(service).registrationIdentityExists("another@example.com", "member");
     }
 
     @Test
-    void unrelatedDataIntegrityFailuresAreNotHiddenAsDuplicateRegistrations() {
+    void unrelatedUniqueConstraintFailureIsNotHiddenWhenSubmittedIdentityDoesNotExist() {
         UserService service = mock(UserService.class);
         UserController controller = new UserController(service);
-        DataIntegrityViolationException failure =
-                new DataIntegrityViolationException("unexpected constraint failure");
-
+        DataIntegrityViolationException failure = uniqueViolation("users_external_reference_key");
+        when(service.registrationIdentityExists("member@example.com", "member")).thenReturn(false);
         doThrow(failure).when(service).register(any());
 
         assertSame(failure, assertThrows(DataIntegrityViolationException.class,
                 () -> controller.register(
                         new RegisterRequest("member", "member@example.com", "a-valid-password"))));
+        verify(service).registrationIdentityExists("member@example.com", "member");
+    }
+
+    @Test
+    void nonUniqueDataIntegrityFailuresAreNotHiddenAsDuplicateRegistrations() {
+        UserService service = mock(UserService.class);
+        UserController controller = new UserController(service);
+        DataIntegrityViolationException failure = new DataIntegrityViolationException(
+                "foreign key failure", new SQLException("foreign key violation", "23503"));
+        doThrow(failure).when(service).register(any());
+
+        assertSame(failure, assertThrows(DataIntegrityViolationException.class,
+                () -> controller.register(
+                        new RegisterRequest("member", "member@example.com", "a-valid-password"))));
+        verify(service, never()).registrationIdentityExists(anyString(), anyString());
     }
 
     private static DataIntegrityViolationException uniqueViolation(String constraintName) {
+        SQLException sqlException = new SQLException(
+                "duplicate key value violates unique constraint \"" + constraintName + "\"",
+                "23505");
         return new DataIntegrityViolationException("duplicate registration key",
-                new ConstraintViolationException("duplicate registration key",
-                        new SQLException("duplicate key"), constraintName));
+                new ConstraintViolationException("duplicate registration key", sqlException, constraintName));
     }
 }
