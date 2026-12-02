@@ -1,49 +1,64 @@
-# Security Scanning Setup
+# Security and Code Quality Scanning
 
-This repository separates scanners that can run in GitHub Actions from services that require an external account or a controlled runtime target.
+This repository uses open-source scanners in GitHub Actions. The workflows are designed for Java 17 and the multi-module Maven reactor.
 
-## Existing repository checks
+A clean scan is evidence from the configured checks, not proof that the application is vulnerability-free. Review findings, false positives, and coverage gaps before treating a pull request as ready to merge.
 
-The existing security workflow runs Semgrep, Gitleaks, and CodeQL. Maven CI runs the project verification suite with Redis available for integration tests. Dependabot version updates are configured for the root Maven project, each service module, and GitHub Actions.
+## Automated workflows
 
-A successful static-analysis run is not proof that the application is free of vulnerabilities.
+| Workflow | Tools | Purpose |
+|---|---|---|
+| `.github/workflows/maven-ci.yml` | Maven, tests | Build and test the application |
+| `.github/workflows/security-scan.yml` | Semgrep, Gitleaks, CodeQL | Static application security testing and secret detection |
+| `.github/workflows/java-code-quality.yml` | Checkstyle, PMD, SpotBugs, Reviewdog | Java style, maintainability, bug patterns, and PR annotations |
+| `.github/workflows/dependency-audit.yml` | OWASP Dependency-Check, OSV-Scanner | Known vulnerabilities in open-source dependencies |
+| Dependabot | Maven, GitHub Actions | Dependency update pull requests |
 
-## SonarQube
+All workflows run on pull requests targeting `development` or `main`; the security, quality, and dependency workflows also run on pushes to `development`.
 
-The workflow is in `.github/workflows/sonarqube.yml`. It runs only when the repository Actions variable `SONAR_ENABLED` is set to `true`.
+## Java code quality
 
-Configure these repository settings:
+The Java code-quality workflow generates reports using:
 
-- Secret `SONAR_TOKEN`: a project-scoped SonarQube analysis token.
-- Secret `SONAR_HOST_URL`: the HTTPS URL of the SonarQube server.
-- Variable `SONAR_PROJECT_KEY`: the exact project key created in SonarQube.
-- Variable `SONAR_ENABLED`: `true` to enable the workflow.
+- **Checkstyle 3.6.0** for Java style and convention findings.
+- **PMD 3.28.0** for maintainability, complexity, and common coding issues.
+- **SpotBugs 4.10.5.0** for likely defects and suspicious bytecode patterns.
+- **Reviewdog v0.21.2** to publish Checkstyle findings as GitHub pull-request checks.
 
-The SonarQube project must be created and the repository imported before enabling the workflow. Pull-request analysis and decoration depend on the SonarQube edition and server configuration.
+The initial configuration is report-oriented: Checkstyle, PMD, and SpotBugs findings are uploaded as workflow artifacts, and Checkstyle findings are annotated on pull requests. This avoids unexpectedly blocking the existing codebase before its baseline has been reviewed. Maven compilation or scanner execution errors still fail the job. After reviewing and fixing the baseline, the team can enable strict violation thresholds in a separate change.
 
-## Snyk
+## Dependency vulnerability scanning
 
-The workflow is in `.github/workflows/snyk.yml`. It runs only when the repository Actions variable `SNYK_ENABLED` is set to `true`.
+### OWASP Dependency-Check
 
-Configure:
+The workflow runs the Maven aggregate scan across the multi-module project and fails on findings with CVSS 7.0 or higher. The initial vulnerability database download can take several minutes.
 
-- Secret `SNYK_TOKEN`: a Snyk service-account or API token with access to the intended organization.
-- Variable `SNYK_ENABLED`: `true` to enable the workflow.
+An NVD API key is optional but recommended to improve feed access and reduce rate-limit delays. If used, add it as a GitHub Actions repository secret named `NVD_API_KEY`. Never commit or paste the key into source files, issues, pull requests, or chat.
 
-The workflow builds the Maven reactor and scans the aggregate project for high-or-critical open-source dependency vulnerabilities. Findings are uploaded as SARIF when GitHub code scanning is available. The scan fails the job when vulnerabilities meet the configured threshold or when the scanner itself fails.
+### OSV-Scanner
 
-Do not put tokens in workflow files, commit them, or paste them into pull requests or chat.
+OSV-Scanner scans the repository's dependency manifests against the OSV vulnerability database. Its JSON report is uploaded as a workflow artifact.
 
-## CodeRabbit
+## Existing security controls
 
-The repository-level review preferences are in `.coderabbit.yaml`. To activate automated reviews, install and authorize the CodeRabbit GitHub App for this repository and ensure it has permission to read pull requests and post review comments. The configuration file alone does not install or activate the App.
+The existing security workflow continues to run:
 
-## Semgrep
+- **Semgrep CLI** with Java and OWASP Top 10 rules, with SARIF uploaded to GitHub code scanning.
+- **Gitleaks** against repository history.
+- **CodeQL** for Java/Kotlin static analysis.
 
-The existing `.github/workflows/security-scan.yml` runs Semgrep CLI rules for Java and OWASP Top 10 and publishes SARIF to GitHub code scanning. The connected Semgrep hosted-platform organization currently does not have the plan entitlement needed for project inventory and hosted findings APIs; hosted Semgrep platform results therefore remain unverified.
+Dependabot remains configured for the root Maven project, each service module, and GitHub Actions. Its version-update PR target is `development`; GitHub security-update behavior follows the repository's default-branch configuration.
+
+## Pull-request review
+
+Reviewdog is a deterministic linter-result publisher, not an AI reviewer. It posts Checkstyle findings to GitHub pull-request checks using the workflow's `GITHUB_TOKEN`; no separate paid account or API token is required.
+
+## Container scanning
+
+Trivy is not enabled in this change because this tooling integration is scoped to the current Maven project and does not yet establish a container-image build/publish workflow. Add image scanning when the repository's image build process and image tags are defined, so scans can target the exact artifacts intended for deployment.
 
 ## Penetration testing
 
-No live penetration test is run by this repository workflow. Before runtime testing, identify a staging deployment that you own or are authorized to assess, confirm the target scope in writing, and use a non-production dataset. Do not run active tests against production, public third-party systems, or infrastructure outside the approved scope.
+These CI workflows do not perform a live penetration test. Runtime testing requires an identified staging deployment, written authorization for the target and scope, a non-production dataset, rate limits, and a rollback contact. Do not run active tests against production or systems outside the approved scope.
 
-A passive baseline scan is not a substitute for a complete penetration test. Any active testing requires a separately approved test plan, rate limits, a rollback contact, and a maintenance window.
+A dependency scan or static-analysis result is not a substitute for a full security assessment.
