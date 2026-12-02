@@ -34,6 +34,7 @@ eureka:
     fetch-registry: false
 
 app:
+  environment: development
   security:
     gateway-api-key: test-gateway-api-key-that-is-at-least-32-characters
   cors:
