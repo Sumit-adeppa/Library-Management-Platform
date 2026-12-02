@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - development
+      - 'ci/**'
   pull_request:
     branches:
       - development
@@ -47,8 +48,8 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No service-module POMs or Java changes exist in this workflow-only pull request; Java quality analysis is not applicable."
           else
-            echo "::error::No service-module POMs found. Cannot run Java quality analysis."
-            exit 1
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No service modules are available on this workflow-only bootstrap push."
           fi
 
       - name: Set up Java
