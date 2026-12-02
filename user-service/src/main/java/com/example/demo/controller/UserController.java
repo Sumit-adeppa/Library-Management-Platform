@@ -18,14 +18,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.SQLException;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
-    private static final String EMAIL_UNIQUE_CONSTRAINT = "uk_users_email";
-    private static final String USERNAME_UNIQUE_CONSTRAINT = "uk_users_username";
-
     private final UserService userService;
 
     public UserController(UserService userService) {
@@ -41,22 +39,27 @@ public class UserController {
         try {
             userService.register(user);
         } catch (DataIntegrityViolationException exception) {
-            if (!isRegistrationUniquenessConflict(exception)) {
+            // PostgreSQL constraint names differ between fresh and pre-existing
+            // schemas. Use SQLSTATE and the submitted identities, not a name.
+            if (!isPostgresUniqueViolation(exception)
+                    || !userService.registrationIdentityExists(request.email(), request.username())) {
                 throw exception;
             }
-            // A concurrent registration may win the unique constraint after
-            // UserServiceImpl's existence check. Keep that race generic too.
         }
         return ResponseEntity.accepted()
                 .body(new ApiResponse("If the registration details are eligible, verification instructions will be sent."));
     }
 
-    private static boolean isRegistrationUniquenessConflict(Throwable failure) {
+    private static boolean isPostgresUniqueViolation(Throwable failure) {
         for (Throwable cause = failure; cause != null && cause != cause.getCause(); cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation) {
-                String constraintName = violation.getConstraintName();
-                return EMAIL_UNIQUE_CONSTRAINT.equals(constraintName)
-                        || USERNAME_UNIQUE_CONSTRAINT.equals(constraintName);
+            if (cause instanceof SQLException sqlException
+                    && "23505".equals(sqlException.getSQLState())) {
+                return true;
+            }
+            if (cause instanceof ConstraintViolationException violation
+                    && violation.getSQLException() != null
+                    && "23505".equals(violation.getSQLException().getSQLState())) {
+                return true;
             }
         }
         return false;
