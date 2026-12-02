@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public interface UserService {
     void register(User user);
+    boolean registrationIdentityExists(String email, String username);
     void verifyEmail(String email, String otp);
     void resendVerification(String email);
     Optional<UUID> resolveLoginAccountId(String identifier);
