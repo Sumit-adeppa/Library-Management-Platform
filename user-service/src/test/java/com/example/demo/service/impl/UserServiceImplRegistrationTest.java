@@ -48,10 +48,8 @@ class UserServiceImplRegistrationTest {
         assertDoesNotThrow(() -> service.register(user));
 
         verify(users).saveAndFlush(user);
-        verify(otps).saveAndFlush(argThat(otp ->
-                "new@example.com".equals(otp.getEmail())
-                        && "encoded-value".equals(otp.getCode())));
-        verify(otps).delete(argThat(otp -> "encoded-value".equals(otp.getCode())));
+        verify(otps, never()).saveAndFlush(any(OTP.class));
+        verify(otps, never()).delete(any(OTP.class));
         verify(mail).send(any(SimpleMailMessage.class));
     }
 
@@ -74,11 +72,8 @@ class UserServiceImplRegistrationTest {
 
         assertDoesNotThrow(() -> service.resendVerification("member@example.com"));
 
-        verify(otps).saveAndFlush(argThat(otp ->
-                "member@example.com".equals(otp.getEmail())
-                        && "encoded-value".equals(otp.getCode())));
-        verify(otps).delete(argThat(otp -> "encoded-value".equals(otp.getCode())));
-        verify(otps, never()).delete(same(previouslyUsableOtp));
+        verify(otps, never()).saveAndFlush(any(OTP.class));
+        verify(otps, never()).delete(any(OTP.class));
         verify(mail).send(any(SimpleMailMessage.class));
     }
 
