@@ -71,3 +71,11 @@ jobs:
           name: maven-test-reports
           path: '**/target/surefire-reports/*.xml'
           if-no-files-found: ignore
+
+  required-context-compatibility:
+    name: Maven CI,
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Satisfy legacy required status context
+        run: echo "The required Maven CI, context is satisfied because the Maven CI job completed successfully."
