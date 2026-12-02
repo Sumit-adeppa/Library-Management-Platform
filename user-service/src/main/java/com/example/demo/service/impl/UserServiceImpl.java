@@ -168,9 +168,11 @@ public class UserServiceImpl implements UserService {
 		if (existingOtp != null) {
 			LocalDateTime nextAllowedAt = existingOtp.getSentAt().plusSeconds(resendCooldownSeconds);
 			if (nextAllowedAt.isAfter(LocalDateTime.now(ZoneOffset.UTC))) return;
+		}
+		// Keep the previous code until the replacement email is accepted.
+		if (issueVerificationCode(email) && existingOtp != null) {
 			otpRepository.delete(existingOtp);
 		}
-		issueVerificationCode(email);
 	}
 
 	@Override
@@ -246,7 +248,7 @@ public class UserServiceImpl implements UserService {
 		otpRepository.deleteExpired(now);
 	}
 
-	private void issueVerificationCode(String email) {
+	private boolean issueVerificationCode(String email) {
 		String rawCode = String.format(Locale.ROOT, "%0" + OTP_LENGTH + "d", secureRandom.nextInt(OTP_BOUND));
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 		OTP otp = new OTP();
@@ -262,13 +264,16 @@ public class UserServiceImpl implements UserService {
 		message.setText("Your verification code is " + rawCode + ". It expires in "
 				+ otpExpiryMinutes + " minutes. Do not share this code with anyone.");
 		try {
-            mailSender.send(message);
-        } catch (MailException exception) {
-            // Keep the account and OTP pending so public callers receive a generic response.
-            // A user can request another verification email after the configured cooldown.
-            log.warn("Verification email delivery failed; the account remains pending ({}).",
-                    exception.getClass().getSimpleName());
-        }
+			mailSender.send(message);
+			return true;
+		} catch (MailException exception) {
+			// Remove only the code that was not delivered. During resend the
+			// previous OTP remains usable; during registration the account stays pending.
+			otpRepository.delete(otp);
+			log.warn("Verification email delivery failed; the account remains pending ({}).",
+					exception.getClass().getSimpleName());
+			return false;
+		}
 	}
 
 	private String normalizeEmail(String email) {
