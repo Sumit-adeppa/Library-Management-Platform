@@ -8,6 +8,8 @@ import com.example.demo.dto.VerifyEmailRequest;
 import com.example.demo.entity.User;
 import com.example.demo.service.UserService;
 import jakarta.validation.Valid;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +23,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+    private static final String EMAIL_UNIQUE_CONSTRAINT = "uk_users_email";
+    private static final String USERNAME_UNIQUE_CONSTRAINT = "uk_users_username";
+
     private final UserService userService;
 
     public UserController(UserService userService) {
@@ -33,9 +38,28 @@ public class UserController {
         user.setUsername(request.username());
         user.setEmail(request.email());
         user.setPassword(request.password());
-        userService.register(user);
+        try {
+            userService.register(user);
+        } catch (DataIntegrityViolationException exception) {
+            if (!isRegistrationUniquenessConflict(exception)) {
+                throw exception;
+            }
+            // A concurrent registration may win the unique constraint after
+            // UserServiceImpl's existence check. Keep that race generic too.
+        }
         return ResponseEntity.accepted()
                 .body(new ApiResponse("If the registration details are eligible, verification instructions will be sent."));
+    }
+
+    private static boolean isRegistrationUniquenessConflict(Throwable failure) {
+        for (Throwable cause = failure; cause != null && cause != cause.getCause(); cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                String constraintName = violation.getConstraintName();
+                return EMAIL_UNIQUE_CONSTRAINT.equals(constraintName)
+                        || USERNAME_UNIQUE_CONSTRAINT.equals(constraintName);
+            }
+        }
+        return false;
     }
 
     @PostMapping("/verify")
