@@ -44,6 +44,7 @@ jobs:
               org.owasp:dependency-check-maven:12.2.2:aggregate \
               -DnvdApiKey="$NVD_API_KEY" \
               -Dformat=HTML \
+              -DsuppressionFiles=.github/dependency-check-suppressions.xml \
               -DfailBuildOnCVSS=7.0
           else
             mvn --batch-mode --no-transfer-progress -DskipTests \
