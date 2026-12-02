@@ -123,4 +123,11 @@ class ProductionTransportSecurityValidatorTest {
         assertFalse(ProductionTransportSecurityValidator.usesPostgresVerifyFull(
                 "jdbc:postgresql://db:5432/library?%73slmode=verify-full&sslmode=disable"));
     }
+    @Test void rejectsUnknownEnvironment() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "staging", "http://localhost:8761/eureka/", false, "", false, true,
+                "jdbc:postgresql://localhost:5432/library_users", false, false, false, 0, 0, 0,
+                "", "", "", "", "", "", "", "", ""));
+    }
+
 }
