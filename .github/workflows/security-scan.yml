@@ -132,3 +132,18 @@ jobs:
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
         with:
           category: /language:java-kotlin
+
+  codeql-development-context:
+    name: CodeQL Java analysis
+    needs: codeql
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preserve development-branch required status context
+        shell: bash
+        run: |
+          if [[ "${{ needs.codeql.result }}" == "failure" || "${{ needs.codeql.result }}" == "cancelled" ]]; then
+            echo "::error::CodeQL analysis failed or was cancelled."
+            exit 1
+          fi
+          echo "CodeQL job result: ${{ needs.codeql.result }}. The Java analysis is skipped only when the current PR has no applicable Java service reactor."
