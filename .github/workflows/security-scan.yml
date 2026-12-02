@@ -63,7 +63,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   codeql:
-    name: CodeQL Java analysis
+    name: CodeQL analysis
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
