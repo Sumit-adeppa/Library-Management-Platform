@@ -147,3 +147,18 @@ jobs:
             exit 1
           fi
           echo "CodeQL job result: ${{ needs.codeql.result }}. The Java analysis is skipped only when the current PR has no applicable Java service reactor."
+
+  semgrep-oss-required-context:
+    name: Code scanning results / Semgrep OSS
+    needs: semgrep
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preserve the required Semgrep OSS status context
+        shell: bash
+        run: |
+          if [[ "${{ needs.semgrep.result }}" != "success" ]]; then
+            echo "::error::Semgrep did not complete successfully."
+            exit 1
+          fi
+          echo "The Semgrep scan completed successfully."
