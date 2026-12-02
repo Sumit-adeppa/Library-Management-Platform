@@ -26,7 +26,8 @@ public class ProductionTransportSecurityValidator {
             @Value("${spring.flyway.jdbc-properties.sslfactory:}") String flywaySslFactory,
             @Value("${spring.flyway.jdbc-properties.sslfactoryarg:}") String flywaySslFactoryArg,
             @Value("${spring.flyway.jdbc-properties.sslhostnameverifier:}") String flywaySslHostnameVerifier) {
-        if ("production".equalsIgnoreCase(environment)
+        String normalizedEnvironment = validateEnvironment(environment);
+        if ("production".equals(normalizedEnvironment)
                 && (!isHttps(eurekaUrl) || !tlsEnabled
                 || keyStore == null || keyStore.isBlank() || !secureInstance
                 || nonSecurePortEnabled || !redisTlsEnabled
@@ -90,6 +91,17 @@ public class ProductionTransportSecurityValidator {
 
     private static boolean isConfigured(String value) {
         return value != null && !value.isBlank();
+    }
+
+    private static String validateEnvironment(String environment) {
+        if (environment == null) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        String normalized = environment.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!"development".equals(normalized) && !"production".equals(normalized)) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        return normalized;
     }
 
     private boolean isHttps(String value) {
