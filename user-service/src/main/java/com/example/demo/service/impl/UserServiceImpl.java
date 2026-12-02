@@ -16,6 +16,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +43,7 @@ public class UserServiceImpl implements UserService {
 	private static final int OTP_LENGTH = 6;
 	private static final int OTP_BOUND = 1_000_000;
 	private static final int BCRYPT_MAX_BYTES = 72;
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
 
 	private final UserRepository userRepository;
 	private final OTPRepository otpRepository;
@@ -164,9 +168,11 @@ public class UserServiceImpl implements UserService {
 		if (existingOtp != null) {
 			LocalDateTime nextAllowedAt = existingOtp.getSentAt().plusSeconds(resendCooldownSeconds);
 			if (nextAllowedAt.isAfter(LocalDateTime.now(ZoneOffset.UTC))) return;
+		}
+		// Keep the previous code until the replacement email is accepted.
+		if (issueVerificationCode(email) && existingOtp != null) {
 			otpRepository.delete(existingOtp);
 		}
-		issueVerificationCode(email);
 	}
 
 	@Override
@@ -242,7 +248,7 @@ public class UserServiceImpl implements UserService {
 		otpRepository.deleteExpired(now);
 	}
 
-	private void issueVerificationCode(String email) {
+	private boolean issueVerificationCode(String email) {
 		String rawCode = String.format(Locale.ROOT, "%0" + OTP_LENGTH + "d", secureRandom.nextInt(OTP_BOUND));
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 		OTP otp = new OTP();
@@ -257,7 +263,17 @@ public class UserServiceImpl implements UserService {
 		message.setSubject("Verify your Library Management Platform account");
 		message.setText("Your verification code is " + rawCode + ". It expires in "
 				+ otpExpiryMinutes + " minutes. Do not share this code with anyone.");
-		mailSender.send(message);
+		try {
+			mailSender.send(message);
+			return true;
+		} catch (MailException exception) {
+			// Remove only the code that was not delivered. During resend the
+			// previous OTP remains usable; during registration the account stays pending.
+			otpRepository.delete(otp);
+			log.warn("Verification email delivery failed; the account remains pending ({}).",
+					exception.getClass().getSimpleName());
+			return false;
+		}
 	}
 
 	private String normalizeEmail(String email) {
