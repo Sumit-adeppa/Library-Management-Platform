@@ -119,4 +119,11 @@ class ProductionTransportSecurityValidatorTest {
                 "https://eureka.internal/eureka/", true, "file:/run/secrets/identity.p12", true, false,
                 true, "redis-secret", DB, true, "", "", "", "", "", "", "", "", ""));
     }
+    @Test void rejectsUnknownEnvironment() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "staging", "http://localhost:8761/eureka/", false, "", false,
+                true, false, "", "jdbc:postgresql://localhost:5432/library_identity", false,
+                "", "", "", "", "", "", "", "", ""));
+    }
+
 }
