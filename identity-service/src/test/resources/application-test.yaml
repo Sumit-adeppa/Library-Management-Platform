@@ -25,6 +25,7 @@ eureka:
     fetch-registry: false
 
 app:
+  environment: development
   jwt:
     issuer: http://localhost:8081
     audience: library-management-api
