@@ -82,14 +82,64 @@ jobs:
           fi
 
   codeql:
-    name: CodeQL analysis
+    name: CodeQL
     needs: detect-java
-    if: needs.detect-java.outputs.codeql_applicable == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Decide whether CodeQL can build this branch
+        id: applicability
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "${{ needs.detect-java.outputs.codeql_applicable }}" == "true" ]]; then
+            echo "applicable=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "$PR_BASE_SHA" "$GITHUB_SHA")"
+            if grep -Eq '(^|/)pom.xml$|\.java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Initialize CodeQL
+        if: steps.applicability.outputs.applicable == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      - name: Verify Maven reactor exists
+        if: steps.applicability.outputs.applicable == 'true'
+        shell: bash
+        run: |
+          if ! find . -mindepth 2 -name pom.xml -not -path '*/target/*' -print -quit | grep -q .; then
+            echo "::error::Java source files exist but no Maven service-module POMs were found."
+            exit 1
+          fi
+      - name: Build for CodeQL
+        if: steps.applicability.outputs.applicable == 'true'
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+      - name: Analyze
+        if: steps.applicability.outputs.applicable == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          category: /language:java-kotlin
+ <<< "$changed_files"; then
+              echo "::error::Java or Maven files changed but no service-module Maven reactor is available for CodeQL."
+              exit 1
+            fi
+            echo "applicable=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::This workflow-only pull request has no Java or Maven source changes; CodeQL build analysis is not applicable."
+          else
+            echo "::error::CodeQL requires Java source and nested service-module Maven POMs on push events."
+            exit 1
+          fi
       - name: Set up Java
+        if: steps.applicability.outputs.applicable == 'true'
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
