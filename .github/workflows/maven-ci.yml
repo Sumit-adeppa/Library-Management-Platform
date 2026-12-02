@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: maven-ci-${{ github.ref }}
+  group: maven-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
@@ -42,8 +44,25 @@ jobs:
           java-version: '17'
           cache: maven
 
-      - name: Build and run tests
-        run: mvn --batch-mode --no-transfer-progress verify
+      - name: Build and test the service reactor
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if find . -mindepth 2 -name pom.xml -not -path '*/target/*' -print -quit | grep -q .; then
+            mvn --batch-mode --no-transfer-progress verify
+          elif [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "$PR_BASE_SHA" "$GITHUB_SHA")"
+            if grep -Eq '(^|/)pom.xml$|\.java$' <<< "$changed_files"; then
+              echo "::error::Java or Maven files changed, but no service-module POMs exist. Refusing to report a false-green Maven CI result."
+              exit 1
+            fi
+            echo "::notice::No service-module POMs or Java changes exist in this workflow-only pull request; Maven tests are not applicable."
+          else
+            echo "::error::No service-module POMs found. Cannot run a meaningful Maven build."
+            exit 1
+          fi
 
       - name: Upload test reports
         if: always()
