@@ -16,6 +16,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +43,7 @@ public class UserServiceImpl implements UserService {
 	private static final int OTP_LENGTH = 6;
 	private static final int OTP_BOUND = 1_000_000;
 	private static final int BCRYPT_MAX_BYTES = 72;
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
 
 	private final UserRepository userRepository;
 	private final OTPRepository otpRepository;
@@ -257,7 +261,14 @@ public class UserServiceImpl implements UserService {
 		message.setSubject("Verify your Library Management Platform account");
 		message.setText("Your verification code is " + rawCode + ". It expires in "
 				+ otpExpiryMinutes + " minutes. Do not share this code with anyone.");
-		mailSender.send(message);
+		try {
+            mailSender.send(message);
+        } catch (MailException exception) {
+            // Keep the account and OTP pending so public callers receive a generic response.
+            // A user can request another verification email after the configured cooldown.
+            log.warn("Verification email delivery failed; the account remains pending ({}).",
+                    exception.getClass().getSimpleName());
+        }
 	}
 
 	private String normalizeEmail(String email) {
