@@ -52,7 +52,8 @@ eureka:
     non-secure-port-enabled: ${BOOK_CATALOG_NON_SECURE_PORT_ENABLED:true}
 
 app:
-  environment: ${APP_ENV:development}
+  # APP_ENV is mandatory. Unknown or missing values stop service startup.
+  environment: ${APP_ENV:UNSET}
   security:
     gateway-api-key: ${GATEWAY_INTERNAL_API_KEY}
   jwt:
