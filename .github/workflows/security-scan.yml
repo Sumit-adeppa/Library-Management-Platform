@@ -66,7 +66,7 @@ jobs:
     name: Detect Java source
     runs-on: ubuntu-latest
     outputs:
-      java_present: ${{ steps.source.outputs.java_present }}
+      codeql_applicable: ${{ steps.source.outputs.codeql_applicable }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -74,17 +74,17 @@ jobs:
         id: source
         shell: bash
         run: |
-          if find . -type f -name '*.java' -not -path '*/target/*' -print -quit | grep -q .; then
-            echo "java_present=true" >> "$GITHUB_OUTPUT"
+          if find . -mindepth 2 -name pom.xml -not -path '*/target/*' -print -quit | grep -q . && find . -type f -name '*.java' -not -path '*/target/*' -print -quit | grep -q .; then
+            echo "codeql_applicable=true" >> "$GITHUB_OUTPUT"
           else
-            echo "java_present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::No Java source files exist on this branch; CodeQL Java analysis is not applicable."
+            echo "codeql_applicable=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CodeQL Java analysis requires both Java source files and service-module Maven POMs; this branch does not contain both."
           fi
 
   codeql:
     name: CodeQL analysis
     needs: detect-java
-    if: needs.detect-java.outputs.java_present == 'true'
+    if: needs.detect-java.outputs.codeql_applicable == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
