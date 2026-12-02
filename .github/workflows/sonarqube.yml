@@ -1,0 +1,57 @@
+name: SonarQube Analysis
+
+on:
+  push:
+    branches:
+      - development
+      - main
+  pull_request:
+    branches:
+      - development
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: SonarQube
+    if: ${{ vars.SONAR_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Validate SonarQube configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SONAR_TOKEN" || { echo "::error::Set the SONAR_TOKEN repository secret."; exit 1; }
+          test -n "$SONAR_HOST_URL" || { echo "::error::Set the SONAR_HOST_URL repository secret."; exit 1; }
+          test -n "$SONAR_PROJECT_KEY" || { echo "::error::Set the SONAR_PROJECT_KEY repository variable."; exit 1; }
+
+      - name: Run Maven verification and SonarQube analysis
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          verify
+          org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.projectKey="$SONAR_PROJECT_KEY"
+          -Dsonar.host.url="$SONAR_HOST_URL"
