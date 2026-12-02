@@ -1,0 +1,80 @@
+name: Maven CI
+
+on:
+  push:
+    branches: [development, 'ci/**']
+  pull_request:
+    branches: [development, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Maven CI
+    runs-on: ubuntu-latest
+    env:
+      REDIS_TEST_HOST: 127.0.0.1
+      REDIS_TEST_PORT: 6379
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and test the service reactor
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if find . -mindepth 2 -name pom.xml -not -path '*/target/*' -print -quit | grep -q .; then
+            mvn --batch-mode --no-transfer-progress verify
+          elif [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            changed_files="$(git diff --name-only "$PR_BASE_SHA" "$GITHUB_SHA")"
+            if grep -Eq '(^|/)pom.xml$|\.java$' <<< "$changed_files"; then
+              echo "::error::Java or Maven files changed, but no service-module POMs exist. Refusing to report a false-green Maven CI result."
+              exit 1
+            fi
+            echo "::notice::No service-module POMs or Java changes exist in this workflow-only pull request; Maven tests are not applicable."
+          else
+            echo "::notice::No service-module Maven reactor is available for this workflow-only bootstrap push."
+          fi
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: maven-test-reports
+          path: '**/target/surefire-reports/*.xml'
+          if-no-files-found: ignore
+
+  required-context-compatibility:
+    name: Maven CI,
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Satisfy legacy required status context
+        run: echo "The required Maven CI, context is satisfied because the Maven CI job completed successfully."
