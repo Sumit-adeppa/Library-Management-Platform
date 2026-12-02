@@ -40,6 +40,20 @@ class ServiceDiscoveryApplicationTest {
     }
 
     @Test
+    void rejectsUnknownApplicationEnvironment() {
+        assertThrows(IllegalStateException.class,
+                () -> SecurityConfig.validateEnvironment("staging"));
+        assertThrows(IllegalStateException.class,
+                () -> SecurityConfig.validateEnvironment(""));
+    }
+
+    @Test
+    void acceptsOnlyExplicitSupportedEnvironments() {
+        assertEquals("development", SecurityConfig.validateEnvironment(" DEVELOPMENT "));
+        assertEquals("production", SecurityConfig.validateEnvironment("Production"));
+    }
+
+    @Test
     void invalidDiscoveryCidrIsRejected() {
         assertThrows(IllegalArgumentException.class,
                 () -> SecurityConfig.createClientNetworkMatcher("not-a-cidr"));
