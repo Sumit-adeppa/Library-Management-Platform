@@ -35,7 +35,13 @@ jobs:
       - name: Generate Semgrep SARIF
         if: always()
         run: semgrep scan --config p/java --config p/owasp-top-ten --sarif --output semgrep.sarif .
-      - name: Upload Semgrep results
+      - name: Upload Semgrep results to GitHub code scanning
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - name: Archive Semgrep SARIF
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

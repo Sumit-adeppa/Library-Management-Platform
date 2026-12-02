@@ -79,6 +79,21 @@ updates:
       - dependencies
       - identity-service
 
+  - package-ecosystem: maven
+    directory: /book-catalog-service
+    target-branch: development
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - book-catalog-service
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: development
