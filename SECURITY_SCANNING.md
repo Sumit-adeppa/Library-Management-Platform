@@ -23,7 +23,7 @@ The Java code-quality workflow generates reports using:
 - **Checkstyle 3.6.0** for Java style and convention findings.
 - **PMD 3.28.0** for maintainability, complexity, and common coding issues.
 - **SpotBugs 4.10.5.0** for likely defects and suspicious bytecode patterns.
-- **Reviewdog v0.21.2** to publish Checkstyle findings as GitHub pull-request checks.
+- **Reviewdog v0.21.3** to publish Checkstyle findings as GitHub pull-request checks.
 
 The initial configuration is report-oriented: Checkstyle, PMD, and SpotBugs findings are uploaded as workflow artifacts, and Checkstyle findings are annotated on pull requests. This avoids unexpectedly blocking the existing codebase before its baseline has been reviewed. Maven compilation or scanner execution errors still fail the job. After reviewing and fixing the baseline, the team can enable strict violation thresholds in a separate change.
 
@@ -31,7 +31,7 @@ The initial configuration is report-oriented: Checkstyle, PMD, and SpotBugs find
 
 ### OWASP Dependency-Check
 
-The workflow runs the Maven aggregate scan across the multi-module project and fails on findings with CVSS 7.0 or higher. The initial vulnerability database download can take several minutes.
+The workflow runs the Maven aggregate scan across the multi-module project using Dependency-Check Maven plugin 12.1.0 and fails on findings with CVSS 7.0 or higher. The initial vulnerability database download can take several minutes.
 
 An NVD API key is optional but recommended to improve feed access and reduce rate-limit delays. If used, add it as a GitHub Actions repository secret named `NVD_API_KEY`. Never commit or paste the key into source files, issues, pull requests, or chat.
 
