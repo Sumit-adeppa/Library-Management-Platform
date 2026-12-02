@@ -1,0 +1,86 @@
+name: Open Source Dependency Audit
+
+on:
+  push:
+    branches:
+      - development
+  pull_request:
+    branches:
+      - development
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owasp-dependency-check:
+    name: OWASP Dependency-Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Scan Maven dependencies with OWASP Dependency-Check
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${NVD_API_KEY:-}" ]]; then
+            mvn --batch-mode --no-transfer-progress -DskipTests \
+              org.owasp:dependency-check-maven:12.1.0:aggregate \
+              -DnvdApiKey="$NVD_API_KEY" \
+              -Dformat=HTML \
+              -DfailBuildOnCVSS=7.0
+          else
+            mvn --batch-mode --no-transfer-progress -DskipTests \
+              org.owasp:dependency-check-maven:12.1.0:aggregate \
+              -Dformat=HTML \
+              -DfailBuildOnCVSS=7.0
+          fi
+
+      - name: Upload OWASP Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: owasp-dependency-check-report
+          path: |
+            **/target/dependency-check-report.html
+            **/target/dependency-check-report.json
+          if-no-files-found: ignore
+
+  osv-scanner:
+    name: OSV-Scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Scan Maven manifests with OSV-Scanner
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            ghcr.io/google/osv-scanner:v2.7.1 \
+            scan -r /src --format json --output-file /src/osv-results.json
+
+      - name: Upload OSV-Scanner report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: osv-scanner-report
+          path: osv-results.json
+          if-no-files-found: ignore
