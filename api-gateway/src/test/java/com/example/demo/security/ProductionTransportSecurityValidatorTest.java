@@ -31,4 +31,11 @@ class ProductionTransportSecurityValidatorTest {
         assertDoesNotThrow(() -> new ProductionTransportSecurityValidator(
                 "production", "https://eureka.internal/eureka/", true, "redis-secret"));
     }
+    @Test
+    void rejectsUnknownEnvironment() {
+        assertThrows(IllegalStateException.class, () ->
+                new ProductionTransportSecurityValidator(
+                        "staging", "http://localhost:8761/eureka/", false, ""));
+    }
+
 }
