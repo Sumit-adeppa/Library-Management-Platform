@@ -40,18 +40,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -n "${NVD_API_KEY:-}" ]]; then
-            mvn --batch-mode --no-transfer-progress -DskipTests \
-              org.owasp:dependency-check-maven:12.1.0:aggregate \
-              -DnvdApiKey="$NVD_API_KEY" \
-              -Dformat=HTML \
+          for attempt in 1 2 3; do
+            echo "Dependency-Check attempt ${attempt}/3"
+            args=(
+              --batch-mode
+              --no-transfer-progress
+              -DskipTests
+              org.owasp:dependency-check-maven:12.1.0:aggregate
+              -Dformat=HTML
               -DfailBuildOnCVSS=7.0
-          else
-            mvn --batch-mode --no-transfer-progress -DskipTests \
-              org.owasp:dependency-check-maven:12.1.0:aggregate \
-              -Dformat=HTML \
-              -DfailBuildOnCVSS=7.0
-          fi
+            )
+            if [[ -n "${NVD_API_KEY:-}" ]]; then
+              args+=("-DnvdApiKey=${NVD_API_KEY}")
+            fi
+            if mvn "${args[@]}"; then
+              exit 0
+            fi
+            if [[ "${attempt}" -lt 3 ]]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          echo "::error::Dependency-Check failed after three attempts. Inspect NVD connectivity/API-key configuration and the scanner report."
+          exit 1
 
       - name: Upload OWASP Dependency-Check report
         if: always()
