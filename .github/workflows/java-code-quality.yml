@@ -1,0 +1,89 @@
+name: Java Code Quality
+
+on:
+  push:
+    branches:
+      - development
+      - 'security/**'
+  pull_request:
+    branches:
+      - development
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: read
+
+concurrency:
+  group: java-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: SpotBugs, PMD and Checkstyle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Compile Maven reactor
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+
+      - name: Generate Checkstyle report
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:checkstyle
+
+      - name: Generate PMD report
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          org.apache.maven.plugins:maven-pmd-plugin:3.28.0:pmd
+
+      - name: Generate SpotBugs report
+        run: >-
+          mvn --batch-mode --no-transfer-progress
+          com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs
+
+      - name: Set up reviewdog
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: reviewdog/action-setup@d8edfce3dd5e1ec6978745e801f9c50b5ef80252
+        with:
+          reviewdog_version: v0.21.3
+
+      - name: Publish Checkstyle findings on the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s globstar nullglob
+          reports=(**/target/checkstyle-result.xml)
+          if (( ${#reports[@]} == 0 )); then
+            echo "No Checkstyle XML reports were generated."
+            exit 0
+          fi
+          for report in "${reports[@]}"; do
+            reviewdog -f=checkstyle -name="Checkstyle" -reporter=github-pr-check -level=warning < "$report"
+          done
+
+      - name: Upload Java analysis reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: java-code-quality-reports
+          path: |
+            **/target/checkstyle-result.xml
+            **/target/pmd.xml
+            **/target/spotbugsXml.xml
+          if-no-files-found: ignore

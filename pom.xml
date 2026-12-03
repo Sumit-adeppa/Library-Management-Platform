@@ -28,7 +28,7 @@
 
     <properties>
         <java.version>17</java.version>
-        <maven.compiler.release>{java.version}</maven.compiler.release>
+        <maven.compiler.release>${java.version}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <spring-cloud.version>2025.1.5</spring-cloud.version>
@@ -50,6 +50,47 @@
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>
                 <version>${lombok.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.netflix.eureka</groupId>
+                <artifactId>eureka-client</artifactId>
+                <version>2.0.6</version>
+                <exclusions>
+                    <exclusion><groupId>com.google.guava</groupId><artifactId>guava</artifactId></exclusion>
+                    <exclusion><groupId>com.netflix.archaius</groupId><artifactId>archaius-core</artifactId></exclusion>
+                    <exclusion><groupId>commons-configuration</groupId><artifactId>commons-configuration</artifactId></exclusion>
+                    <exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.netflix.eureka</groupId>
+                <artifactId>eureka-core</artifactId>
+                <version>2.0.6</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>33.8.0-jre</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>4.5.14</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>5.6.5</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>5.4.4</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>5.4.4</version>
             </dependency>
             <dependency>
                 <groupId>me.paulschwarz</groupId>

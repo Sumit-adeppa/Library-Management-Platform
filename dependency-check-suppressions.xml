@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd https://dependency-check.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2025-7962 applies to org.eclipse.angus:smtp, not the
+        distinct org.eclipse.angus:angus-activation artifact identified in this report.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org.eclipse.angus/angus-activation@2.0.3$</packageUrl>
+        <cve>CVE-2025-7962</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        Disputed CVEs: the Commons JXPath maintainers reviewed the reports and
+        stated that the original issue did not account for the intended security
+        context and was invalid. This suppression is limited to JXPath 1.3 and
+        the two disputed CVE identifiers.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons-jxpath/commons-jxpath@1.3$</packageUrl>
+        <cve>CVE-2022-40159</cve>
+        <cve>CVE-2022-40160</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2025-15104 concerns Nu Html Checker (validator.nu),
+        not Hibernate Validator, which is a separate Java validation library.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org.hibernate.validator/hibernate-validator@9.0.3.Final$</packageUrl>
+        <cve>CVE-2025-15104</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive: CVE-2026-54133 concerns the PHP jmespath.php CompilerRuntime,
+        not the Java package com.amazonaws:jmespath-java.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/com.amazonaws/jmespath-java@1.11.277$</packageUrl>
+        <cve>CVE-2026-54133</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+        False positive CPE match: io.github.x-stream:mxparser is a distinct XML
+        parser fork, not com.thoughtworks.xstream:xstream. Suppress only the
+        incorrect XStream CPE mapping for the exact MXParser package version.
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io.github.x-stream/mxparser@1.2.2$</packageUrl>
+        <cpe>cpe:2.3:a:xstream:xstream:1.2.2:*:*:*:*:*:*:*</cpe>
+    </suppress>
+</suppressions>

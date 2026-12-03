@@ -56,7 +56,7 @@ public class SecurityConfig {
     UserDetailsService discoveryUserDetailsService(
             @Value("${app.discovery.username}") String username,
             @Value("${app.discovery.password}") String password,
-            @Value("${app.environment:development}") String environment,
+            @Value("${app.environment:UNSET}") String environment,
             @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.client.service-url.defaultZone:http://localhost:8761/eureka/}") String registryUrl,
@@ -71,7 +71,8 @@ public class SecurityConfig {
                     "EUREKA_USERNAME and EUREKA_PASSWORD must be configured; use a random password of at least 32 characters.");
         }
 
-        if ("production".equalsIgnoreCase(environment)) {
+        String normalizedEnvironment = validateEnvironment(environment);
+        if ("production".equals(normalizedEnvironment)) {
             if (!tlsEnabled || keyStore == null || keyStore.isBlank()
                     || registryUrl == null || !registryUrl.startsWith("https://")) {
                 throw new IllegalStateException(
@@ -91,11 +92,23 @@ public class SecurityConfig {
                         .build());
     }
 
+    static String validateEnvironment(String environment) {
+        if (environment == null) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        String normalized = environment.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!"development".equals(normalized) && !"production".equals(normalized)) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        return normalized;
+    }
+
     @Bean
     SecurityFilterChain discoverySecurityFilterChain(
             HttpSecurity http,
             RequestMatcher discoveryClientAllowlist,
-            @Value("${app.environment:development}") String environment) throws Exception {
+            @Value("${app.environment:UNSET}") String environment) throws Exception {
+        String normalizedEnvironment = validateEnvironment(environment);
         http.csrf(csrf -> csrf.ignoringRequestMatchers("/eureka/**"))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -104,7 +117,7 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
-                    if ("production".equalsIgnoreCase(environment)) {
+                    if ("production".equals(normalizedEnvironment)) {
                         auth.requestMatchers(discoveryClientAllowlist).authenticated();
                         auth.anyRequest().denyAll();
                     } else {

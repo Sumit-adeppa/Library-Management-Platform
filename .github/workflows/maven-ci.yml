@@ -2,7 +2,7 @@ name: Maven CI
 
 on:
   push:
-    branches: [development]
+    branches: [development, 'security/**']
   pull_request:
     branches: [development, main]
   workflow_dispatch:

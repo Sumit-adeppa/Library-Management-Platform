@@ -83,4 +83,10 @@ class ProductionTransportSecurityValidatorTest {
     @Test void acceptsProductionWithVerifiedDatabaseTls() {
         assertDoesNotThrow(() -> validator(DB, "", "", "", "", "", "", "", "", ""));
     }
+    @Test void rejectsUnknownEnvironment() {
+        assertThrows(IllegalStateException.class, () -> new ProductionTransportSecurityValidator(
+                "staging", "http://localhost:8761/eureka/", false, "", false, true,
+                "jdbc:postgresql://localhost:5432/library_catalog", "", "", "", "", "", "", "", "", ""));
+    }
+
 }
