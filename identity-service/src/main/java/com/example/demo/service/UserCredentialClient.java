@@ -28,13 +28,14 @@ public class UserCredentialClient {
             @Value("${app.security.internal-api-key}") String internalApiKey,
             @Value("${app.security.user-service-base-url:http://user-service}") String userServiceBaseUrl,
             @Value("${app.security.require-user-service-https:false}") boolean requireUserServiceHttps,
-            @Value("${app.environment:development}") String environment) {
+            @Value("${app.environment:UNSET}") String environment) {
         if (internalApiKey == null || internalApiKey.length() < 32
                 || internalApiKey.startsWith("replace_with_")) {
             throw new IllegalStateException("INTERNAL_SERVICE_API_KEY must be a non-placeholder value of at least 32 characters.");
         }
+        String normalizedEnvironment = validateEnvironment(environment);
         URI targetUri = URI.create(userServiceBaseUrl);
-        boolean production = "production".equalsIgnoreCase(environment);
+        boolean production = "production".equals(normalizedEnvironment);
         if ((requireUserServiceHttps || production)
                 && !"https".equalsIgnoreCase(targetUri.getScheme())) {
             throw new IllegalStateException(
@@ -52,6 +53,17 @@ public class UserCredentialClient {
         this.restClient = selectedBuilder.requestFactory(requestFactory)
                 .baseUrl(userServiceBaseUrl)
                 .defaultHeader("X-Internal-Api-Key", internalApiKey).build();
+    }
+
+    static String validateEnvironment(String environment) {
+        if (environment == null) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        String normalized = environment.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!"development".equals(normalized) && !"production".equals(normalized)) {
+            throw new IllegalStateException("APP_ENV must be explicitly set to development or production.");
+        }
+        return normalized;
     }
 
     /**

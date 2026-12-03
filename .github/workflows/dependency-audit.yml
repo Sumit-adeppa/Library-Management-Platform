@@ -48,6 +48,7 @@ jobs:
               -DskipTests
               org.owasp:dependency-check-maven:12.1.0:aggregate
               -Dformat=HTML
+              -DsuppressionFiles=${GITHUB_WORKSPACE}/dependency-check-suppressions.xml
               -DfailBuildOnCVSS=7.0
             )
             if [[ -n "${NVD_API_KEY:-}" ]]; then

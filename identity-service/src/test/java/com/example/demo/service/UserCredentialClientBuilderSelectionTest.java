@@ -8,8 +8,10 @@ import org.springframework.web.client.RestClient;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -42,6 +44,18 @@ class UserCredentialClientBuilderSelectionTest {
         lenient().when(directBuilder.baseUrl(anyString())).thenReturn(directBuilder);
         lenient().when(directBuilder.defaultHeader(anyString(), anyString())).thenReturn(directBuilder);
         lenient().when(directBuilder.build()).thenReturn(restClient);
+    }
+
+    @Test
+    void requiresAnExplicitSupportedApplicationEnvironment() {
+        assertEquals("development", UserCredentialClient.validateEnvironment(" DEVELOPMENT "));
+        assertEquals("production", UserCredentialClient.validateEnvironment("Production"));
+        assertThrows(IllegalStateException.class,
+                () -> UserCredentialClient.validateEnvironment(null));
+        assertThrows(IllegalStateException.class,
+                () -> UserCredentialClient.validateEnvironment("UNSET"));
+        assertThrows(IllegalStateException.class,
+                () -> UserCredentialClient.validateEnvironment("staging"));
     }
 
     @Test
