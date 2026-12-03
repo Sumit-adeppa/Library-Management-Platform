@@ -42,6 +42,10 @@ class ServiceDiscoveryApplicationTest {
         assertThrows(IllegalStateException.class,
                 () -> SecurityConfig.validateEnvironment("staging"));
         assertThrows(IllegalStateException.class,
+                () -> SecurityConfig.validateEnvironment("UNSET"));
+        assertThrows(IllegalStateException.class,
+                () -> SecurityConfig.validateEnvironment(null));
+        assertThrows(IllegalStateException.class,
                 () -> SecurityConfig.validateEnvironment(""));
     }
 

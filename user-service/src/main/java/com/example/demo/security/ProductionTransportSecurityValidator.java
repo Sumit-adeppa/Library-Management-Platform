@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProductionTransportSecurityValidator {
     public ProductionTransportSecurityValidator(
-            @Value("${app.environment:development}") String environment,
+            @Value("${app.environment:UNSET}") String environment,
             @Value("${eureka.client.service-url.defaultZone}") String eurekaUrl,
             @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
             @Value("${server.ssl.key-store:}") String keyStore,

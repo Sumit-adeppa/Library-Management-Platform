@@ -56,7 +56,7 @@ public class SecurityConfig {
     UserDetailsService discoveryUserDetailsService(
             @Value("${app.discovery.username}") String username,
             @Value("${app.discovery.password}") String password,
-            @Value("${app.environment:development}") String environment,
+            @Value("${app.environment:UNSET}") String environment,
             @Value("${server.ssl.enabled:false}") boolean tlsEnabled,
             @Value("${server.ssl.key-store:}") String keyStore,
             @Value("${eureka.client.service-url.defaultZone:http://localhost:8761/eureka/}") String registryUrl,
@@ -107,7 +107,7 @@ public class SecurityConfig {
     SecurityFilterChain discoverySecurityFilterChain(
             HttpSecurity http,
             RequestMatcher discoveryClientAllowlist,
-            @Value("${app.environment:development}") String environment) throws Exception {
+            @Value("${app.environment:UNSET}") String environment) throws Exception {
         String normalizedEnvironment = validateEnvironment(environment);
         http.csrf(csrf -> csrf.ignoringRequestMatchers("/eureka/**"))
                 .requestCache(AbstractHttpConfigurer::disable)

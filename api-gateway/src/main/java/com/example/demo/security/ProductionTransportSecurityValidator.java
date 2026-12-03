@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class ProductionTransportSecurityValidator {
     public ProductionTransportSecurityValidator(
-            @Value("${app.environment:development}") String environment,
+            @Value("${app.environment:UNSET}") String environment,
             @Value("${eureka.client.service-url.defaultZone}") String eurekaUrl,
             @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTlsEnabled,
             @Value("${spring.data.redis.password:}") String redisPassword) {
